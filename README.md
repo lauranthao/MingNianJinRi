@@ -19,7 +19,6 @@
 - 歌曲详情：演唱、作词、出处专辑、发行年份、精选短句
 - 专辑画册：按歌手独立，双列涂鸦封面（原创绘制，不使用原专辑图）
 - 收藏爱心：按歌手独立，本地保存
-- 桌面小组件：小 / 中两种尺寸，每日自动换句（默认陈奕迅）
 
 ## 说明
 
@@ -27,4 +26,4 @@
 - 米白底、黑大字、橙点缀，手账风
 - 最低 iOS 17，bundle `com.haostudio.mingnianjinri`
 - 工程由 XcodeGen 生成：`xcodegen generate` 后打开 `MingNianJinRi.xcodeproj`
-- 打包：`bash scripts/build_ipa.sh 1`
+- 打包：`bash scripts/build_ipa.sh 2`
