@@ -315,23 +315,47 @@ struct MingWidget: Widget {
 // AppIntent 配置解析，一定生效。换歌手删掉重加对应歌手版即可。
 // 不要改上面 MingWidget 的 kind/配置类型（已放桌面的会空白）。
 
-struct SingerStaticWidget: Widget {
-    let singer: Singer
-    // Widget 协议要求 init()；无参时默认陈奕迅，
-    // Bundle 里十个实例走 init(singer:) 各写死一位歌手。
-    init() { self.singer = .eason }
-    init(singer: Singer) { self.singer = singer }
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "MingNianJinRiSinger-\(singer.rawValue)",
-                            provider: MingProvider(fixedSinger: singer)) { entry in
-            MingWidgetView(entry: entry)
-        }
-        .configurationDisplayName("每日歌词 · \(singer.name)")
-        .description("每天一句\(singer.name)的歌词，配公历、农历、节气与节日。桌面与锁屏都能放。")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
-                            .accessoryCircular, .accessoryRectangular, .accessoryInline])
-        .contentMarginsDisabled()
+private func singerConfiguration(_ singer: Singer) -> some WidgetConfiguration {
+    StaticConfiguration(kind: "MingNianJinRiSinger-\(singer.rawValue)",
+                        provider: MingProvider(fixedSinger: singer)) { entry in
+        MingWidgetView(entry: entry)
     }
+    .configurationDisplayName("每日歌词 · \(singer.name)")
+    .description("每天一句\(singer.name)的歌词，配公历、农历、节气与节日。桌面与锁屏都能放。")
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
+                        .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    .contentMarginsDisabled()
+}
+
+struct EasonWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.eason) }
+}
+struct JackyWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.jacky) }
+}
+struct RonaldWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.ronald) }
+}
+struct LeslieWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.leslie) }
+}
+struct GarethWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.gareth) }
+}
+struct JokerWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.joker) }
+}
+struct JasonWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.jason) }
+}
+struct DeanWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.dean) }
+}
+struct RonghaoWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.ronghao) }
+}
+struct EricWidget: Widget {
+    var body: some WidgetConfiguration { singerConfiguration(.eric) }
 }
 
 // MARK: - 生日 / 纪念日小组件（长按编辑填名字与日期）
@@ -761,20 +785,31 @@ struct SpecialDayWidget: Widget {
     }
 }
 
+// build22 把 12 个小组件塞进一个扩展（其中十个是同一结构体带参数），
+// chen 真机全部无法加载。拆成两个扩展、每位歌手独立结构体类型，
+// 每个扩展不超过 7 个，走 build19 已验证能显示的形态。
+#if WIDGET_EXTENSION_2
+@main
+struct MingWidgetBundle2: WidgetBundle {
+    var body: some Widget {
+        JokerWidget()
+        JasonWidget()
+        DeanWidget()
+        RonghaoWidget()
+        EricWidget()
+    }
+}
+#else
 @main
 struct MingWidgetBundle: WidgetBundle {
     var body: some Widget {
         MingWidget()
-        SingerStaticWidget(singer: .eason)
-        SingerStaticWidget(singer: .jacky)
-        SingerStaticWidget(singer: .ronald)
-        SingerStaticWidget(singer: .leslie)
-        SingerStaticWidget(singer: .gareth)
-        SingerStaticWidget(singer: .joker)
-        SingerStaticWidget(singer: .jason)
-        SingerStaticWidget(singer: .dean)
-        SingerStaticWidget(singer: .ronghao)
-        SingerStaticWidget(singer: .eric)
+        EasonWidget()
+        JackyWidget()
+        RonaldWidget()
+        LeslieWidget()
+        GarethWidget()
         SpecialDayWidget()
     }
 }
+#endif

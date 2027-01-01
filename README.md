@@ -136,7 +136,7 @@ open MingNianJinRi.xcodeproj
 打包未签名 IPA：
 
 ```bash
-bash scripts/build_ipa.sh 22
+bash scripts/build_ipa.sh 23
 ```
 
 小组件有：每日歌词（跟随设置歌手）、十位歌手各一个歌手版（如「每日歌词 · 张学友」，桌面小 / 中 / 大、锁屏三种样式）
