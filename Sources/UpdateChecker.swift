@@ -136,12 +136,7 @@ final class UpdateChecker: ObservableObject {
 
 struct SettingsView: View {
     @EnvironmentObject var updater: UpdateChecker
-    @EnvironmentObject var specialDays: SpecialDaysStore
     @AppStorage("appearanceMode") private var appearanceMode = AppearanceMode.system.rawValue
-    @State private var newName = ""
-    @State private var newKind = "生日"
-    @State private var newDate = Date()
-    @State private var specialStatus: String?
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
@@ -216,89 +211,6 @@ struct SettingsView: View {
                             Text("深色是暖炭纸面，封面保持米白。")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.muted)
-                        }
-                        .padding(18)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.line, lineWidth: 1))
-
-                        // 生日 / 纪念日专属歌词
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("生日 · 纪念日")
-                                .font(.system(size: 18, weight: .black, design: .rounded))
-                                .foregroundStyle(Theme.ink)
-                            Text("记下重要的日子，那天打开 App，会有一句专属歌词。只存在本机。桌面和锁屏还能加「生日 · 纪念日」小组件看倒计时，添加后长按小组件编辑，填同样的名字和日期。")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.muted)
-                            ForEach(specialDays.days) { special in
-                                HStack(spacing: 10) {
-                                    Image(systemName: special.kind == "生日" ? "gift.fill" : "heart.fill")
-                                        .foregroundStyle(Theme.orange)
-                                    Text("\(special.name) · \(special.kind)")
-                                        .font(.system(size: 15, weight: .bold))
-                                        .foregroundStyle(Theme.ink)
-                                    Spacer()
-                                    Text(special.dateText)
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(Theme.muted)
-                                    Button {
-                                        specialDays.remove(special)
-                                    } label: {
-                                        Image(systemName: "trash")
-                                            .foregroundStyle(Theme.muted)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("删除\(special.name)的\(special.kind)")
-                                }
-                            }
-                            TextField("名字，比如：妈妈 / 我们", text: $newName)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(Theme.ink)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 10)
-                                .background(Theme.cardSoft)
-                                .clipShape(Capsule())
-                                .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
-                            HStack(spacing: 12) {
-                                Picker("类型", selection: $newKind) {
-                                    Text("生日").tag("生日")
-                                    Text("纪念日").tag("纪念日")
-                                }
-                                .pickerStyle(.segmented)
-                                .frame(width: 150)
-                                DatePicker("日期", selection: $newDate, displayedComponents: [.date])
-                                    .labelsHidden()
-                                    .tint(Theme.orange)
-                                Spacer()
-                                Button {
-                                    let cal = CalendarEngine.gregorian
-                                    let added = specialDays.add(
-                                        name: newName,
-                                        kind: newKind,
-                                        month: cal.component(.month, from: newDate),
-                                        day: cal.component(.day, from: newDate)
-                                    )
-                                    specialStatus = added ? "记下了" : "这个日子已经记过了"
-                                    if added { newName = "" }
-                                } label: {
-                                    Text("记下")
-                                        .font(.system(size: 15, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 18)
-                                        .padding(.vertical, 9)
-                                        .background(Theme.orange)
-                                        .clipShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                .opacity(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
-                            }
-                            if let specialStatus {
-                                Text(specialStatus)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(Theme.muted)
-                            }
                         }
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)

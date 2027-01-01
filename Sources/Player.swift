@@ -3,16 +3,24 @@ import AVFoundation
 
 /// 公开试听播放：iTunes Search API 的官方 30 秒试听片段（previewUrl）。
 /// 严格匹配歌手 + 歌名才播；找不到就明确提示，绝不拿别的歌冒充。
+/// 播放进度单独一个对象：每秒更新只重绘迷你播放条，
+/// 不拖着所有观察 PreviewPlayer 的页面和播放键一起重绘（放歌卡顿的主因）
+@MainActor
+final class PlaybackProgress: ObservableObject {
+    @Published var progress: Double = 0
+    @Published var elapsed: Double = 0
+    @Published var duration: Double = 0
+    func reset() { progressState.reset() }
+}
+
 @MainActor
 final class PreviewPlayer: ObservableObject {
+    let progressState = PlaybackProgress()
     @Published private(set) var currentSongID: String?
     @Published private(set) var currentTitle: String = ""
     @Published private(set) var currentSinger: String = ""
     @Published private(set) var isPlaying = false
     @Published private(set) var isLoading = false
-    @Published private(set) var progress: Double = 0      // 0...1
-    @Published private(set) var elapsed: Double = 0       // 秒
-    @Published private(set) var duration: Double = 0      // 秒
     @Published var notice: String?                       // 找不到/失败的明确提示
 
     private var player: AVPlayer?
@@ -24,7 +32,7 @@ final class PreviewPlayer: ObservableObject {
     private var trackCache: [String: URL] = [:]
 
     /// 歌手在曲库里的写法（繁体/英文名），用于严格匹配
-    private static let artistAliases: [Singer: [String]] = [
+    private nonisolated static let artistAliases: [Singer: [String]] = [
         .eason: ["陈奕迅", "陳奕迅", "Eason Chan"],
         .jacky: ["张学友", "張學友", "Jacky Cheung"],
         .ronald: ["郑中基", "鄭中基", "Ronald Cheng"],
@@ -59,7 +67,7 @@ final class PreviewPlayer: ObservableObject {
         currentTitle = song.title
         currentSinger = song.singer.name
         isLoading = true
-        progress = 0; elapsed = 0; duration = 0
+        progressState.reset()
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -95,7 +103,7 @@ final class PreviewPlayer: ObservableObject {
     func resume() {
         guard let player else { return }
         activateSession()
-        if progress >= 1 { player.seek(to: .zero); progress = 0; elapsed = 0 }
+        if progressState.progress >= 1 { player.seek(to: .zero); progressState.progress = 0; progressState.elapsed = 0 }
         player.play()
         isPlaying = true
     }
@@ -106,7 +114,7 @@ final class PreviewPlayer: ObservableObject {
         currentSongID = nil
         isPlaying = false
         isLoading = false
-        progress = 0; elapsed = 0; duration = 0
+        progressState.reset()
     }
 
     private func stopInternal() {
@@ -121,15 +129,22 @@ final class PreviewPlayer: ObservableObject {
         isPlaying = false
     }
 
+    private var sessionReady = false
     private func activateSession() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        guard !sessionReady else { return }
+        sessionReady = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
     }
 
     private func start(url: URL) {
         activateSession()
         let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 2
         let p = AVPlayer(playerItem: item)
+        p.automaticallyWaitsToMinimizeStalling = false
         player = p
         statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             guard item.status == .failed else { return }
@@ -146,23 +161,26 @@ final class PreviewPlayer: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.isPlaying = false
-                self.progress = 1
-                self.elapsed = self.duration
                 // 停在结尾，再点播放从头放
                 self.player?.seek(to: .zero)
-                self.progress = 0
-                self.elapsed = 0
+                self.progressState.progress = 0
+                self.progressState.elapsed = 0
             }
         }
         timeObserver = p.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
+            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main
         ) { [weak self] time in
             Task { @MainActor in
                 guard let self, let item = self.player?.currentItem else { return }
+                let state = self.progressState
                 let dur = item.duration.seconds
-                if dur.isFinite, dur > 0 { self.duration = dur }
-                self.elapsed = time.seconds
-                if self.duration > 0 { self.progress = min(1, time.seconds / self.duration) }
+                if dur.isFinite, dur > 0, abs(state.duration - dur) > 0.1 { state.duration = dur }
+                // 秒数没变就不发布，避免无谓重绘
+                if Int(state.elapsed) != Int(time.seconds) { state.elapsed = time.seconds }
+                if state.duration > 0 {
+                    let value = min(1, time.seconds / state.duration)
+                    if abs(state.progress - value) > 0.005 { state.progress = value }
+                }
             }
         }
         isLoading = false
@@ -182,15 +200,24 @@ final class PreviewPlayer: ObservableObject {
         let results: [Track]
     }
 
-    private static func fetchPreviewURL(for song: Song) async throws -> URL? {
-        // 依次查港/台/大陆/美区曲库，任一区严格匹配到带试听的就用
-        for country in ["HK", "TW", "CN", "US"] {
-            let candidates = try await search(song: song, country: country)
-            if let url = candidates.compactMap(\.preview).first {
-                return url
+    private nonisolated static func fetchPreviewURL(for song: Song) async throws -> URL? {
+        // 港/台/大陆/美区并行查，任一区严格匹配到带试听的立刻用，
+        // 不再串行等四区（慢区会把出声拖到好几秒）
+        try await withThrowingTaskGroup(of: URL?.self) { group in
+            for country in ["HK", "TW", "CN", "US"] {
+                group.addTask {
+                    let candidates = try await search(song: song, country: country)
+                    return candidates.compactMap(\.preview).first
+                }
             }
+            for try await url in group {
+                if let url {
+                    group.cancelAll()
+                    return url
+                }
+            }
+            return nil
         }
-        return nil
     }
 
     /// Apple Music 完整版链接：美区优先严格匹配曲目直达；
@@ -212,20 +239,20 @@ final class PreviewPlayer: ObservableObject {
     }
 
     /// Apple Music 搜索页（music:// 直达音乐 App），点按立刻能跳
-    static func appleMusicSearchURL(for song: Song) -> URL {
+    nonisolated static func appleMusicSearchURL(for song: Song) -> URL {
         var comps = URLComponents(string: "music://music.apple.com/us/search")!
         comps.queryItems = [URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)")]
         return comps.url ?? URL(string: "music://music.apple.com/us")!
     }
 
     /// https 搜索页兜底（music:// 打不开时用）
-    static func appleMusicWebSearchURL(for song: Song) -> URL {
+    nonisolated static func appleMusicWebSearchURL(for song: Song) -> URL {
         var comps = URLComponents(string: "https://music.apple.com/us/search")!
         comps.queryItems = [URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)")]
         return comps.url ?? URL(string: "https://music.apple.com/us")!
     }
 
-    private static func musicSchemeURL(from url: URL) -> URL {
+    private nonisolated static func musicSchemeURL(from url: URL) -> URL {
         guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
         comps.scheme = "music"
         return comps.url ?? url
@@ -233,7 +260,7 @@ final class PreviewPlayer: ObservableObject {
 
     /// 返回按匹配质量排序的候选：完整歌名全对 > 去括号后缀全对，
     /// 歌手全对 > 歌手包含别名（合作曲）。歌名不对一律不用。
-    private static func search(song: Song, country: String) async throws -> [(preview: URL?, trackView: URL?)] {
+    private nonisolated static func search(song: Song, country: String) async throws -> [(preview: URL?, trackView: URL?)] {
         var comps = URLComponents(string: "https://itunes.apple.com/search")!
         comps.queryItems = [
             URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)"),
@@ -274,7 +301,7 @@ final class PreviewPlayer: ObservableObject {
     }
 
     /// 繁→简、去括号后缀（Live/电影版等）、去标点空格、小写
-    private static func normalize(_ raw: String, stripSuffix: Bool = true) -> String {
+    private nonisolated static func normalize(_ raw: String, stripSuffix: Bool = true) -> String {
         var s = raw
         if let converted = s.applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) {
             s = converted
@@ -325,6 +352,16 @@ struct MiniPlayerBar: View {
     @EnvironmentObject var player: PreviewPlayer
     var body: some View {
         if player.currentSongID != nil {
+            MiniPlayerContent(progressState: player.progressState)
+        }
+    }
+}
+
+private struct MiniPlayerContent: View {
+    @EnvironmentObject var player: PreviewPlayer
+    @ObservedObject var progressState: PlaybackProgress
+    var body: some View {
+        Group {
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
                     Button {
@@ -349,7 +386,7 @@ struct MiniPlayerBar: View {
                             .font(.system(size: 15, weight: .black, design: .rounded))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
-                        Text(player.isLoading ? "正在找官方试听…" : "官方 30 秒试听 · \(timeText(player.elapsed)) / \(timeText(player.duration))")
+                        Text(player.isLoading ? "正在找官方试听…" : "官方 30 秒试听 · \(timeText(progressState.elapsed)) / \(timeText(progressState.duration))")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Theme.muted)
                     }
@@ -366,7 +403,7 @@ struct MiniPlayerBar: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(Theme.line)
                         Capsule().fill(Theme.orange)
-                            .frame(width: max(4, geo.size.width * player.progress))
+                            .frame(width: max(4, geo.size.width * progressState.progress))
                     }
                 }
                 .frame(height: 4)

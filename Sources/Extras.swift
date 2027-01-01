@@ -30,9 +30,43 @@ struct SpecialDay: Identifiable, Codable, Equatable {
     var kind: String          // "生日" 或 "纪念日"
     var month: Int
     var day: Int
+    var year: Int?            // 出生年 / 纪念日起始年，可不填；旧数据无此字段也能读
 
+    var isBirthday: Bool { kind == "生日" }
+    var icon: String { isBirthday ? "gift.fill" : "heart.fill" }
+    var title: String { isBirthday ? "\(name)的生日" : "\(name)纪念日" }
     var dateText: String { "\(month)月\(day)日" }
     func matches(month: Int, day: Int) -> Bool { self.month == month && self.day == day }
+
+    /// 下一次到来的日期与剩余天数（今天为 0）
+    var next: (date: Date, daysLeft: Int) {
+        SpecialDayCore.nextOccurrence(month: month, day: day, from: Date())
+    }
+    var daysLeft: Int { next.daysLeft }
+    var countdownText: String {
+        switch daysLeft {
+        case 0: return "就是今天"
+        case 1: return "就是明天"
+        default: return "还有 \(daysLeft) 天"
+        }
+    }
+    /// 下一次到来时是第几年 / 几岁（填了年份才有）
+    var ordinalText: String? {
+        guard let year else { return nil }
+        let targetYear = CalendarEngine.gregorian.component(.year, from: next.date)
+        let n = targetYear - year
+        guard n > 0 else { return nil }
+        return isBirthday ? "\(n) 岁生日" : "第 \(n) 年"
+    }
+    /// 纪念日已走过的天数（填了起始年才有，含今天）
+    var elapsedDays: Int? {
+        guard let year, !isBirthday else { return nil }
+        let cal = CalendarEngine.gregorian
+        let normalized = SpecialDayCore.normalized(month: month, day: day)
+        guard let start = cal.date(from: DateComponents(year: year, month: normalized.month, day: normalized.day)) else { return nil }
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: start), to: cal.startOfDay(for: Date())).day ?? 0
+        return days >= 0 ? days + 1 : nil
+    }
 }
 
 final class SpecialDaysStore: ObservableObject {
@@ -55,16 +89,37 @@ final class SpecialDaysStore: ObservableObject {
         }
     }
 
+    /// 按倒计时从近到远排（今天的排最前）
+    var sortedByCountdown: [SpecialDay] {
+        days.sorted { ($0.daysLeft, $0.month, $0.day) < ($1.daysLeft, $1.month, $1.day) }
+    }
+
     @discardableResult
-    func add(name: String, kind: String, month: Int, day: Int) -> Bool {
+    func add(name: String, kind: String, month: Int, day: Int, year: Int? = nil) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         let normalized = SpecialDayCore.normalized(month: month, day: day)
         guard !days.contains(where: {
             $0.name == trimmed && $0.kind == kind && $0.month == normalized.month && $0.day == normalized.day
         }) else { return false }
-        days.append(SpecialDay(name: trimmed, kind: kind, month: normalized.month, day: normalized.day))
-        days.sort { ($0.month, $0.day) < ($1.month, $1.day) }
+        days.append(SpecialDay(name: trimmed, kind: kind, month: normalized.month, day: normalized.day, year: year))
+        return true
+    }
+
+    @discardableResult
+    func update(_ special: SpecialDay, name: String, kind: String, month: Int, day: Int, year: Int?) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = days.firstIndex(where: { $0.id == special.id }) else { return false }
+        let normalized = SpecialDayCore.normalized(month: month, day: day)
+        guard !days.contains(where: {
+            $0.id != special.id && $0.name == trimmed && $0.kind == kind
+                && $0.month == normalized.month && $0.day == normalized.day
+        }) else { return false }
+        days[index].name = trimmed
+        days[index].kind = kind
+        days[index].month = normalized.month
+        days[index].day = normalized.day
+        days[index].year = year
         return true
     }
 
@@ -125,7 +180,7 @@ struct SpecialDayBanner: View {
                     Text("《\(pick.song.title)》· \(singer.name)")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(.white)
-                    Text("为这一天挑的歌")
+                    Text(special.ordinalText.map { "\($0) · 为这一天挑的歌" } ?? "为这一天挑的歌")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
                 }

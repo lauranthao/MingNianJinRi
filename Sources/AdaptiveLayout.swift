@@ -6,12 +6,13 @@ import SwiftUI
 /// 各页面内部再按自己的容器宽度决定单栏居中还是双栏，
 /// 所以分屏拖动、折叠展开、横竖屏旋转都会自动切换布局。
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case calendar, albums, favorites, settings
+    case calendar, albums, special, favorites, settings
     var id: String { rawValue }
     var title: String {
         switch self {
         case .calendar: return "日历"
         case .albums: return "画册"
+        case .special: return "纪念日"
         case .favorites: return "收藏"
         case .settings: return "设置"
         }
@@ -20,7 +21,8 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .calendar: return "calendar"
         case .albums: return "square.grid.2x2"
-        case .favorites: return "heart"
+        case .special: return "heart"
+        case .favorites: return "star"
         case .settings: return "gearshape"
         }
     }
@@ -49,6 +51,9 @@ struct RootView: View {
                         AlbumsView()
                             .tabItem { Label(AppSection.albums.title, systemImage: AppSection.albums.icon) }
                             .tag(AppSection.albums)
+                        SpecialDaysView()
+                            .tabItem { Label(AppSection.special.title, systemImage: AppSection.special.icon) }
+                            .tag(AppSection.special)
                         FavoritesView()
                             .tabItem { Label(AppSection.favorites.title, systemImage: AppSection.favorites.icon) }
                             .tag(AppSection.favorites)
@@ -59,9 +64,9 @@ struct RootView: View {
                 }
             }
             .onOpenURL { url in
-                // 小组件点按：每日歌词回日历，纪念日去设置
+                // 小组件点按：每日歌词回日历，纪念日去纪念日页
                 switch url.host {
-                case "special": selection = .settings
+                case "special": selection = .special
                 default: selection = .calendar
                 }
             }
@@ -76,11 +81,12 @@ struct RootView: View {
         }
     }
 
-    /// 大屏四页常驻，切换侧边栏不丢月历位置、画册搜索与滚动状态
+    /// 大屏五页常驻，切换侧边栏不丢月历位置、画册搜索与滚动状态
     private var detail: some View {
         ZStack {
             page(.calendar) { HomeView() }
             page(.albums) { AlbumsView() }
+            page(.special) { SpecialDaysView() }
             page(.favorites) { FavoritesView() }
             page(.settings) { SettingsView() }
         }

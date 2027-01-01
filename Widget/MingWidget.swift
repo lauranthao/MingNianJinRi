@@ -304,6 +304,8 @@ struct SpecialDayIntent: WidgetConfigurationIntent {
     var month: Int
     @Parameter(title: "日", default: 1)
     var day: Int
+    @Parameter(title: "年份（0 为不记）", default: 0)
+    var year: Int
 
     init() {}
 }
@@ -315,12 +317,21 @@ struct SpecialEntry: TimelineEntry {
     let month: Int
     let day: Int
     let daysLeft: Int
+    let weekday: String
+    let ordinalText: String?
+    let elapsedDays: Int?
     let songTitle: String
     let segment: String
 
     var isConfigured: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
     var title: String { kind == .birthday ? "\(name)的生日" : "\(name)纪念日" }
-    var countdownText: String { daysLeft == 0 ? "就是今天" : "还有 \(daysLeft) 天" }
+    var countdownText: String { daysLeft == 0 ? "就是今天" : daysLeft == 1 ? "就是明天" : "还有 \(daysLeft) 天" }
+    var dateLine: String {
+        var parts = ["\(month)月\(day)日 · \(weekday)"]
+        if let ordinalText { parts.append(ordinalText) }
+        if let elapsedDays { parts.append("第 \(elapsedDays) 天") }
+        return parts.joined(separator: " · ")
+    }
 }
 
 struct SpecialProvider: AppIntentTimelineProvider {
@@ -352,8 +363,25 @@ struct SpecialProvider: AppIntentTimelineProvider {
         let pick = SpecialDayCore.lyric(name: name.isEmpty ? "我们" : name,
                                         kind: configuration.kind.label,
                                         info: targetInfo, singer: .eason)
+        let cal = CalendarEngine.gregorian
+        var ordinal: String? = nil
+        var elapsed: Int? = nil
+        if configuration.year > 0 {
+            let n = cal.component(.year, from: next.date) - configuration.year
+            if n > 0 {
+                ordinal = configuration.kind == .birthday ? "\(n) 岁生日" : "第 \(n) 年"
+            }
+            if configuration.kind == .anniversary,
+               let start = cal.date(from: DateComponents(year: configuration.year, month: month, day: day)) {
+                let passed = cal.dateComponents([.day], from: cal.startOfDay(for: start),
+                                                to: cal.startOfDay(for: date)).day ?? -1
+                if passed >= 0 { elapsed = passed + 1 }
+            }
+        }
         return SpecialEntry(date: date, name: name, kind: configuration.kind,
                             month: month, day: day, daysLeft: next.daysLeft,
+                            weekday: targetInfo.weekdayName,
+                            ordinalText: ordinal, elapsedDays: elapsed,
                             songTitle: pick.song.title, segment: pick.segment)
     }
 }
@@ -412,8 +440,10 @@ struct SpecialWidgetView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    Text("\(entry.month)月\(entry.day)日")
+                    Text(entry.dateLine)
                         .font(.system(size: 11, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(WidgetStyle.muted)
                     Spacer(minLength: 2)
                     if entry.daysLeft == 0 {
@@ -468,8 +498,10 @@ struct SpecialWidgetView: View {
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.8)
                         }
-                        Text("\(entry.month)月\(entry.day)日")
+                        Text(entry.dateLine)
                             .font(.system(size: 12, weight: .medium))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.85)
                             .foregroundStyle(WidgetStyle.muted)
                         Spacer(minLength: 0)
                         if entry.daysLeft == 0 {
@@ -551,8 +583,9 @@ struct SpecialWidgetView: View {
                             .rotationEffect(.degrees(-3))
                             .padding(.trailing, 2)
                     }
-                    Text("\(entry.month)月\(entry.day)日")
+                    Text(entry.dateLine)
                         .font(.system(size: 14, weight: .medium))
+                        .lineLimit(1)
                         .foregroundStyle(WidgetStyle.muted)
                     Rectangle().fill(WidgetStyle.line).frame(height: 1)
                     Spacer(minLength: 0)
@@ -633,7 +666,7 @@ struct SpecialWidgetView: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.78)
             Text(entry.isConfigured
-                 ? "\(entry.month)月\(entry.day)日 · 《\(entry.songTitle)》"
+                 ? "\(entry.dateLine) · 《\(entry.songTitle)》"
                  : "倒计时 + 专属歌词")
                 .font(.system(size: 10.5, weight: .bold))
                 .opacity(0.8)
@@ -653,7 +686,7 @@ struct SpecialDayWidget: Widget {
             SpecialWidgetView(entry: entry)
         }
         .configurationDisplayName("生日 · 纪念日")
-        .description("倒计时加专属歌词。添加后长按小组件，编辑填名字和日期。")
+        .description("倒计时加专属歌词。添加后长按小组件，编辑填名字、类型和日期，年份填了显示第几年。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
