@@ -204,6 +204,22 @@ enum SongData {
 
     static var albums: [(name: String, year: Int, songs: [Song])] { albums(for: .eason) }
 
+    /// 收录数：只数个数，不拼数组（设置页歌手列表用）
+    static func count(for singer: Singer) -> Int {
+        switch singer {
+        case .eason: return easonSongs.count + easonExtraSongs.count
+        case .jacky: return jackySongs.count + jackyExtraSongs.count
+        case .ronald: return ronaldSongs.count + ronaldExtraSongs.count
+        case .leslie: return leslieSongs.count + leslieExtraSongs.count
+        case .gareth: return garethSongs.count + garethExtraSongs.count
+        case .joker: return jokerSongs.count + jokerExtraSongs.count
+        case .jason: return jasonSongs.count + jasonExtraSongs.count
+        case .dean: return deanSongs.count + deanExtraSongs.count
+        case .ronghao: return ronghaoSongs.count + ronghaoExtraSongs.count
+        case .eric: return ericSongs.count + ericExtraSongs.count
+        }
+    }
+
     static func albums(for singer: Singer) -> [(name: String, year: Int, songs: [Song])] {
         var order: [String] = []
         var map: [String: [Song]] = [:]

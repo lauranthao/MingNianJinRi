@@ -10,7 +10,7 @@ final class PlaybackProgress: ObservableObject {
     @Published var progress: Double = 0
     @Published var elapsed: Double = 0
     @Published var duration: Double = 0
-    func reset() { progressState.reset() }
+    func reset() { progress = 0; elapsed = 0; duration = 0 }
 }
 
 @MainActor

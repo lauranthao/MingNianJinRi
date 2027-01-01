@@ -136,6 +136,7 @@ final class UpdateChecker: ObservableObject {
 
 struct SettingsView: View {
     @EnvironmentObject var updater: UpdateChecker
+    @EnvironmentObject var singerStore: SingerStore
     @AppStorage("appearanceMode") private var appearanceMode = AppearanceMode.system.rawValue
     var body: some View {
         NavigationStack {
@@ -148,6 +149,53 @@ struct SettingsView: View {
                             .font(.system(size: 40, weight: .black, design: .rounded))
                             .foregroundStyle(Theme.ink)
                             .padding(.top, 12)
+
+
+                        // 歌手：日历只显示一位，在这里选（默认陈奕迅）
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("歌手")
+                                .font(.system(size: 18, weight: .black, design: .rounded))
+                                .foregroundStyle(Theme.ink)
+                            Text("日历只显示一位歌手，默认陈奕迅。在这里切换，每日一句、专辑画册、收藏随之更换。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.muted)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
+                                ForEach(Singer.allCases) { singer in
+                                    let selected = singerStore.singer == singer
+                                    Button {
+                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                            singerStore.singer = singer
+                                        }
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            if selected {
+                                                Image(systemName: "checkmark")
+                                                    .font(.system(size: 12, weight: .black))
+                                            }
+                                            Text(singer.name)
+                                                .font(.system(size: 15, weight: .black, design: .rounded))
+                                            Text("\(SongData.count(for: singer)) 首")
+                                                .font(.system(size: 11, weight: .medium))
+                                                .opacity(0.75)
+                                        }
+                                        .foregroundStyle(selected ? .white : Theme.ink)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(selected ? Theme.orange : Theme.cardSoft)
+                                        .clipShape(Capsule())
+                                        .overlay(Capsule().stroke(selected ? Theme.orange : Theme.line, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("选择\(singer.name)")
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                }
+                            }
+                        }
+                        .padding(18)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.card)
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.line, lineWidth: 1))
 
                         // 大屏设置卡片双列，手机单列
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: min(360, max(260, geo.size.width - 40))), spacing: 18, alignment: .top)], spacing: 18) {

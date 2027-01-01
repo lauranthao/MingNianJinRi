@@ -44,7 +44,6 @@ struct HomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         header
-                        SingerSwitcher()
                         ForEach(specialDays.matching(year: todayInfo.year, month: todayInfo.month, day: todayInfo.day)) { special in
                             SpecialDayBanner(special: special, info: todayInfo, singer: singerStore.singer)
                         }

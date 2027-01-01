@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>明年今日 — 每天一句歌词，陪你过日子</title>
+<meta name="description" content="明年今日是一本歌词日历：十位歌手、1562 首歌，每日一句与日期、节气、节日呼应。专辑画册、桌面与锁屏小组件、生日纪念日倒计时，点开还能听。">
+<link rel="icon" href="assets/icon.jpg">
+<style>
+:root{--paper:#faf6ec;--paper2:#f3ecdb;--ink:#171512;--muted:#6f6a5e;--orange:#e86a17;--line:rgba(23,21,18,.14);--card:#fffdf7}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;line-height:1.6}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:10;background:rgba(250,246,236,.82);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:12px;height:60px}
+nav img{width:32px;height:32px;border-radius:8px}
+nav b{font-size:17px;letter-spacing:.02em}
+nav .sp{flex:1}
+nav a.link{font-size:14px;color:var(--muted);margin-left:22px}
+nav a.link:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--paper);padding:13px 26px;border-radius:999px;font-size:16px;font-weight:600;transition:transform .2s,background .2s}
+.btn:hover{background:var(--orange);transform:translateY(-1px)}
+.btn.small{padding:8px 18px;font-size:14px}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.ghost:hover{background:var(--ink);color:var(--paper)}
+.hero{text-align:center;padding:96px 0 72px}
+.hero img.icon{width:120px;height:120px;border-radius:28px;box-shadow:0 24px 48px rgba(23,21,18,.18);margin-bottom:36px}
+.hero h1{font-size:clamp(52px,9vw,96px);font-weight:800;letter-spacing:.04em;line-height:1.05}
+.hero h1 .dot{color:var(--orange)}
+.hero p.sub{font-size:clamp(20px,3.4vw,30px);color:var(--muted);margin:22px auto 14px;font-weight:500}
+.hero p.meta{font-size:15px;color:var(--muted);margin-bottom:36px}
+.hero .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.hero p.note{font-size:13px;color:var(--muted);margin-top:18px}
+.phone-row{display:flex;justify-content:center;gap:28px;padding:24px 0 96px;flex-wrap:wrap}
+.phone{width:300px;background:var(--card);border:1.5px solid var(--ink);border-radius:44px;padding:34px 26px 30px;box-shadow:10px 14px 0 rgba(23,21,18,.08);text-align:left}
+.phone .date{font-size:64px;font-weight:800;line-height:1}
+.phone .week{color:var(--orange);font-weight:700;font-size:17px;margin-left:8px}
+.phone .lunar{color:var(--muted);margin:10px 0 30px;font-size:15px}
+.phone .lyric{font-size:34px;font-weight:800;line-height:1.35}
+.phone .from{color:var(--orange);font-weight:600;margin-top:14px}
+.phone .rule{height:4px;background:var(--ink);margin:30px 0 18px}
+.phone .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font-size:13px;text-align:center;color:var(--muted)}
+.phone .cal b{color:var(--ink)}
+.phone .cal .today{background:var(--orange);color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;margin:auto}
+.phone .cal .fest{color:var(--orange);font-weight:700}
+section{padding:88px 0;border-top:1px solid var(--line)}
+.kicker{color:var(--orange);font-weight:700;letter-spacing:.22em;font-size:13px;text-transform:uppercase;margin-bottom:16px}
+h2{font-size:clamp(34px,5.5vw,56px);font-weight:800;line-height:1.15;letter-spacing:.01em}
+.lead{font-size:19px;color:var(--muted);max-width:680px;margin-top:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:52px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px}
+.card .no{color:var(--orange);font-weight:800;font-size:15px;margin-bottom:14px}
+.card h3{font-size:22px;margin-bottom:10px}
+.card p{color:var(--muted);font-size:16px}
+.covers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;margin-top:52px}
+.covers figure{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.covers img{width:100%;display:block;aspect-ratio:1;object-fit:cover;transition:transform .4s}
+.covers figure:hover img{transform:scale(1.04)}
+.singers{display:flex;flex-wrap:wrap;gap:12px;margin-top:44px}
+.singers span{border:1.5px solid var(--ink);border-radius:999px;padding:9px 20px;font-size:17px;font-weight:600;background:var(--card)}
+.singers span i{color:var(--orange);font-style:normal;font-weight:700;margin-left:6px;font-size:14px}
+.widget{background:linear-gradient(160deg,#8fb6cf,#5d84a3);border-radius:32px;padding:56px 32px;margin-top:52px;display:flex;justify-content:center}
+.widget .w{background:var(--paper);border-radius:28px;padding:28px 32px;max-width:520px;width:100%;box-shadow:0 24px 48px rgba(0,0,0,.22)}
+.widget .w .d{font-size:44px;font-weight:800}
+.widget .w .tag{float:right;background:var(--orange);color:#fff;font-weight:700;padding:4px 12px;border-radius:6px;transform:rotate(2deg);font-size:14px}
+.widget .w .l{color:var(--muted);margin:6px 0 18px}
+.widget .w .q{font-size:28px;font-weight:800}
+.widget .w .f{color:var(--orange);font-weight:600;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:20px;margin-top:52px;text-align:center}
+.stats b{font-size:52px;font-weight:800;display:block}
+.stats b i{color:var(--orange);font-style:normal}
+.stats span{color:var(--muted)}
+.download{text-align:center}
+.download .btn{margin-top:40px;font-size:18px;padding:16px 38px}
+footer{border-top:1px solid var(--line);padding:44px 0 56px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+footer .sp{flex:1}
+footer a:hover{color:var(--orange)}
+@media(max-width:640px){nav a.link{display:none}.hero{padding-top:64px}section{padding:64px 0}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+<img src="assets/icon.jpg" alt="明年今日">
+<b>明年今日</b><div class="sp"></div>
+<a class="link" href="#features">功能</a>
+<a class="link" href="#album">专辑画册</a>
+<a class="link" href="#singers">歌手</a>
+<a class="link" href="#widget">小组件</a>
+<a class="btn small" href="https://github.com/lauranthao/MingNianJinRi/releases/latest">下载</a>
+</div></nav>
+
+<header class="hero wrap">
+<img class="icon" src="assets/icon.jpg" alt="明年今日 App 图标">
+<h1>明年今日<span class="dot">。</span></h1>
+<p class="sub">每天一句歌词，陪你过日子。</p>
+<p class="meta">十位歌手 · 1562 首歌 · iPhone / iPad / duo</p>
+<div class="cta">
+<a class="btn" id="dl-hero" href="https://github.com/lauranthao/MingNianJinRi/releases/latest">下载最新版</a>
+<a class="btn ghost" href="https://github.com/lauranthao/MingNianJinRi">GitHub</a>
+</div>
+<p class="note" id="dl-note">iOS 17+ · 下载指向最新 Release</p>
+</header>
+
+<div class="phone-row wrap">
+<div class="phone">
+<div><span class="date">1.1</span><span class="week">星期五</span></div>
+<p class="lunar">农历冬月廿四 · 元旦</p>
+<p class="lyric">「今日我」</p>
+<p class="from">《今日》· 陈奕迅 · 元旦</p>
+<div class="rule"></div>
+<div class="cal">
+<span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+<span></span><span></span><span></span><span></span><span class="today">1</span><span>2</span><span>3</span>
+<span>4</span><span>5</span><span class="fest">小寒</span><span>7</span><span>8</span><span>9</span><span>10</span>
+</div>
+</div>
+</div>
+
+<section id="features"><div class="wrap">
+<p class="kicker">Daily Lyrics</p>
+<h2>这一天，<br>有这一天的歌。</h2>
+<p class="lead">冬至有冬至的歌，圣诞有圣诞的歌。公历、星期、农历、二十四节气、节日一屏看全，每日一句优先呼应节日与节气，其余按季节与日期轮换。</p>
+<div class="grid">
+<div class="card"><p class="no">01</p><h3>每日歌词日历</h3><p>月历逐日标注农历，节气节日橙色标出。上下月滑动切换，「今天」一键回位，年月选择器跨年。</p></div>
+<div class="card"><p class="no">02</p><h3>拆歌词</h3><p>点任意日期，歌词逐字散开，再拼回原句。点歌名卡片，翻看同一首歌的其他段落。</p></div>
+<div class="card"><p class="no">03</p><h3>点开就能听</h3><p>官方 30 秒试听，严格匹配歌手与歌名，找不到明确提示。「Apple Music 听完整版」一键直达。</p></div>
+<div class="card"><p class="no">04</p><h3>生日 · 纪念日</h3><p>记下重要的日子，倒计时加那天的专属歌词。记了年份，还会告诉你这是第几年、第多少天。</p></div>
+<div class="card"><p class="no">05</p><h3>深色模式</h3><p>跟随系统，或手动选浅色 / 深色。深色是暖炭纸面，橙色点缀不变。</p></div>
+<div class="card"><p class="no">06</p><h3>在线更新</h3><p>启动自动检测新版本，可关闭，也可随时手动检查。iPad 与 duo 大屏双栏，横竖屏自动切换。</p></div>
+</div>
+</div></section>
+
+<section id="album"><div class="wrap">
+<p class="kicker">Album Book</p>
+<h2>专辑画册，<br>每张封面都不一样。</h2>
+<p class="lead">墨线手绘肖像，只用米白、黑、橙三色。每位歌手两张不同姿势，App 按专辑智能组合姿势、构图与道具——每张各不相同，同一张每次打开都一样。画册内可搜索专辑、歌名、作词。</p>
+<div class="covers">
+<figure><img src="assets/cover1.jpg" alt="U87 封面" loading="lazy"></figure>
+<figure><img src="assets/cover6.jpg" alt="葡萄成熟时 封面" loading="lazy"></figure>
+<figure><img src="assets/cover2.jpg" alt="吻别 封面" loading="lazy"></figure>
+<figure><img src="assets/cover3.jpg" alt="宠爱 封面" loading="lazy"></figure>
+<figure><img src="assets/cover4.jpg" alt="绅士 封面" loading="lazy"></figure>
+<figure><img src="assets/cover5.jpg" alt="劲浪漫超温馨 封面" loading="lazy"></figure>
+</div>
+</div></section>
+
+<section id="singers"><div class="wrap">
+<p class="kicker">Singers</p>
+<h2>十位歌手，<br>各自成册。</h2>
+<p class="lead">日历只显示一位歌手，默认陈奕迅，在设置里切换，整本日历随之更换：每日一句、专辑画册、收藏，互不打扰。每首歌精选四段短句。</p>
+<div class="singers">
+<span>陈奕迅<i>174</i></span><span>张学友<i>177</i></span><span>郑中基<i>159</i></span><span>张国荣<i>222</i></span><span>汤令山<i>135</i></span><span>薛之谦<i>138</i></span><span>张杰<i>207</i></span><span>丁世光<i>76</i></span><span>李荣浩<i>139</i></span><span>周兴哲<i>135</i></span>
+</div>
+<div class="stats">
+<div><b>10<i>位</i></b><span>歌手</span></div>
+<div><b>1562<i>首</i></b><span>歌曲</span></div>
+<div><b>483<i>张</i></b><span>专辑封面</span></div>
+<div><b>365<i>天</i></b><span>每日一句</span></div>
+</div>
+</div></section>
+
+<section id="widget"><div class="wrap">
+<p class="kicker">Widgets</p>
+<h2>不用打开 App，<br>抬眼就见。</h2>
+<p class="lead">桌面小 / 中 / 大三种尺寸，锁屏圆形、矩形、一行三种样式。每日歌词与生日纪念日倒计时两个小组件，每天零点自动更新。</p>
+<div class="widget"><div class="w">
+<span class="tag">明年今日</span>
+<div class="d">1.1 <span style="color:var(--orange);font-size:20px">星期五</span></div>
+<p class="l">农历冬月廿四 · 元旦</p>
+<p class="q">「今日我」</p>
+<p class="f">《今日》· 陈奕迅 · 元旦</p>
+</div></div>
+</div></section>
+
+<section class="download"><div class="wrap">
+<img src="assets/icon.jpg" alt="" style="width:88px;height:88px;border-radius:22px;margin-bottom:28px">
+<h2>明年今日，<br>从今天开始。</h2>
+<br>
+<a class="btn" id="dl-bottom" href="https://github.com/lauranthao/MingNianJinRi/releases/latest">下载最新版</a>
+<p class="note" style="color:var(--muted);font-size:13px;margin-top:18px">iOS 17+ · iPhone / iPad / duo</p>
+</div></section>
+
+<footer><div class="wrap">
+<span>明年今日 · 每天一句歌词，陪你过日子。</span><div class="sp"></div>
+<a href="https://github.com/lauranthao/MingNianJinRi">GitHub</a>
+<a href="https://github.com/lauranthao/MingNianJinRi/releases">全部版本</a>
+</div></footer>
+
+<script>
+// 下载按钮自动指向最新 Release 的 IPA 附件；查不到时退回 releases/latest 页
+fetch('https://api.github.com/repos/lauranthao/MingNianJinRi/releases/latest')
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(rel => {
+    const ipa = (rel.assets || []).find(a => a.name.toLowerCase().endsWith('.ipa'));
+    const url = ipa ? ipa.browser_download_url : rel.html_url;
+    ['dl-hero','dl-bottom'].forEach(id => document.getElementById(id).href = url);
+    if (rel.tag_name) document.getElementById('dl-note').textContent =
+      '最新版 ' + rel.tag_name + ' · iOS 17+ · iPhone / iPad / duo';
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
