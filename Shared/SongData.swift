@@ -1,7 +1,41 @@
 import Foundation
 
+enum Singer: String, CaseIterable, Identifiable, Hashable {
+    case eason, jacky, ronald, leslie, gareth, joker, jason, dean, ronghao, eric
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .eason: return "陈奕迅"
+        case .jacky: return "张学友"
+        case .ronald: return "郑中基"
+        case .leslie: return "张国荣"
+        case .gareth: return "汤令山"
+        case .joker: return "薛之谦"
+        case .jason: return "张杰"
+        case .dean: return "丁世光"
+        case .ronghao: return "李荣浩"
+        case .eric: return "周兴哲"
+        }
+    }
+    var tagline: String {
+        switch self {
+        case .eason: return "每日一句 · 陈奕迅歌词日历"
+        case .jacky: return "每日一句 · 张学友歌词日历"
+        case .ronald: return "每日一句 · 郑中基歌词日历"
+        case .leslie: return "每日一句 · 张国荣歌词日历"
+        case .gareth: return "每日一句 · 汤令山 Gareth.T 歌词日历"
+        case .joker: return "每日一句 · 薛之谦歌词日历"
+        case .jason: return "每日一句 · 张杰歌词日历"
+        case .dean: return "每日一句 · 丁世光歌词日历"
+        case .ronghao: return "每日一句 · 李荣浩歌词日历"
+        case .eric: return "每日一句 · 周兴哲歌词日历"
+        }
+    }
+}
+
 struct Song: Identifiable, Hashable {
     let id: String
+    var singer: Singer = .eason
     let title: String
     let lyricist: String
     let album: String
@@ -11,7 +45,7 @@ struct Song: Identifiable, Hashable {
 }
 
 enum SongData {
-    static let songs: [Song] = [
+    static let easonSongs: [Song] = [
         Song(id: "mingnian", title: "明年今日", lyricist: "林夕", album: "The Line-Up", year: 2002,
              segments: ["明年今日别要再失眠", "床褥都改变", "如果有幸会面", "或在同伴新婚的盛宴"],
              tags: ["除夕", "跨年", "跨年夜", "新年"]),
@@ -143,16 +177,37 @@ enum SongData {
              tags: ["中秋"]),
         Song(id: "meiniangtian", title: "每一个明天", lyricist: "林夕", album: "天佑爱人", year: 1999,
              segments: ["每一个明天", "都有不一样的我", "每一个明天", "都值得期待"],
-             tags: ["春节", "新年"]),
+             tags: ["春节", "新年", "元宵"]),
         Song(id: "yuxinchangzai", title: "与你常在", lyricist: "林夕", album: "L.O.V.E.", year: 2018,
              segments: ["在一起", "会多美", "在一起", "多好"],
              tags: ["母亲节", "感恩"]),
     ]
 
-    static var albums: [(name: String, year: Int, songs: [Song])] {
+    static var songs: [Song] {
+        easonSongs + jackySongs + ronaldSongs + leslieSongs + garethSongs + jokerSongs + jasonSongs + deanSongs + ronghaoSongs + ericSongs
+    }
+
+    static func songs(for singer: Singer) -> [Song] {
+        switch singer {
+        case .eason: return easonSongs
+        case .jacky: return jackySongs
+        case .ronald: return ronaldSongs
+        case .leslie: return leslieSongs
+        case .gareth: return garethSongs
+        case .joker: return jokerSongs
+        case .jason: return jasonSongs
+        case .dean: return deanSongs
+        case .ronghao: return ronghaoSongs
+        case .eric: return ericSongs
+        }
+    }
+
+    static var albums: [(name: String, year: Int, songs: [Song])] { albums(for: .eason) }
+
+    static func albums(for singer: Singer) -> [(name: String, year: Int, songs: [Song])] {
         var order: [String] = []
         var map: [String: [Song]] = [:]
-        for s in songs {
+        for s in songs(for: singer) {
             if map[s.album] == nil { order.append(s.album) }
             map[s.album, default: []].append(s)
         }

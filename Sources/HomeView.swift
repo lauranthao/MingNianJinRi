@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    @EnvironmentObject var singerStore: SingerStore
     @State private var displayYear: Int
     @State private var displayMonth: Int
     @State private var selected: DayInfo?
@@ -23,6 +24,7 @@ struct HomeView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         header
+                        SingerSwitcher()
                         todayCard
                         monthHeader
                         weekdayRow
@@ -35,11 +37,16 @@ struct HomeView: View {
             }
             .navigationBarHidden(true)
             .sheet(item: $selected) { info in
-                DayDetailView(info: info)
+                DayDetailView(info: info, singer: singerStore.singer)
             }
             .onAppear {
-                let pick = LyricPicker.pick(for: todayInfo)
+                let pick = LyricPicker.pick(for: todayInfo, singer: singerStore.singer)
                 segmentIndex = pick.song.segments.firstIndex(of: pick.segment) ?? 0
+            }
+            .onChange(of: singerStore.singer) { _, newSinger in
+                let pick = LyricPicker.pick(for: todayInfo, singer: newSinger)
+                segmentIndex = pick.song.segments.firstIndex(of: pick.segment) ?? 0
+                flipped = false
             }
             .sheet(isPresented: $showPicker) {
                 YearMonthPicker(year: $displayYear, month: $displayMonth)
@@ -54,7 +61,7 @@ struct HomeView: View {
                 Text("明年今日")
                     .font(.system(size: 40, weight: .black, design: .rounded))
                     .foregroundStyle(Theme.ink)
-                Text("每日一句 · 陈奕迅歌词日历")
+                Text(singerStore.singer.tagline)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.muted)
             }
@@ -65,7 +72,7 @@ struct HomeView: View {
     }
 
     private var todayCard: some View {
-        let pick = LyricPicker.pick(for: todayInfo)
+        let pick = LyricPicker.pick(for: todayInfo, singer: singerStore.singer)
         let segments = pick.song.segments
         let shown = segments[segmentIndex % segments.count]
         return VStack(alignment: .leading, spacing: 12) {

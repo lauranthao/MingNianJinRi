@@ -167,8 +167,8 @@ enum CalendarEngine {
 
 enum LyricPicker {
     /// 每日一句：节日/节气优先呼应，其余按日期确定性轮换（同日同句，次日不同）
-    static func pick(for info: DayInfo) -> (song: Song, segment: String, reason: String) {
-        let songs = SongData.songs
+    static func pick(for info: DayInfo, singer: Singer = .eason) -> (song: Song, segment: String, reason: String) {
+        let songs = SongData.songs(for: singer)
         if let fest = info.festival {
             let key = fest.replacingOccurrences(of: "节", with: "")
             if let s = songs.first(where: { $0.tags.contains(fest) || $0.tags.contains(key) }) {
@@ -187,7 +187,8 @@ enum LyricPicker {
         default: season = "冬天"
         }
         let pool = songs.filter { $0.tags.contains(season) }
-        let seed = info.year * 372 + info.month * 31 + info.day
+        let singerOffset = (Singer.allCases.firstIndex(of: singer) ?? 0) * 7919
+        let seed = info.year * 372 + info.month * 31 + info.day + singerOffset
         if !pool.isEmpty && seed % 3 == 0 {
             let s = pool[seed % pool.count]
             return (s, segment(of: s, info: info), season)

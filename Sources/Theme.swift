@@ -75,3 +75,42 @@ struct HeartButton: View {
         .accessibilityLabel(favorites.contains(songID) ? "取消收藏" : "收藏")
     }
 }
+
+final class SingerStore: ObservableObject {
+    @Published var singer: Singer {
+        didSet { UserDefaults.standard.set(singer.rawValue, forKey: "selectedSinger") }
+    }
+    init() {
+        singer = Singer(rawValue: UserDefaults.standard.string(forKey: "selectedSinger") ?? "") ?? .eason
+    }
+}
+
+/// 顶部歌手切换：横向滚动胶囊，十位歌手
+struct SingerSwitcher: View {
+    @EnvironmentObject var singerStore: SingerStore
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Singer.allCases) { singer in
+                    Button {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                            singerStore.singer = singer
+                        }
+                    } label: {
+                        Text(singer.name)
+                            .font(.system(size: 15, weight: .black, design: .rounded))
+                            .foregroundStyle(singerStore.singer == singer ? .white : Theme.ink)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 8)
+                            .background(singerStore.singer == singer ? Theme.orange : Color.white.opacity(0.55))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(singerStore.singer == singer ? Theme.orange : Theme.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("切换到\(singer.name)")
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+}

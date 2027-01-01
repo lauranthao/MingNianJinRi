@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AlbumsView: View {
+    @EnvironmentObject var singerStore: SingerStore
     @State private var selectedSong: Song?
     var body: some View {
         NavigationStack {
@@ -18,17 +19,18 @@ struct AlbumsView: View {
                                     .foregroundStyle(Theme.muted)
                             }
                             Spacer()
-                            TapeSticker(text: "\(SongData.albums.count) 张", rotation: 2)
+                            TapeSticker(text: "\(SongData.albums(for: singerStore.singer).count) 张", rotation: 2)
                         }
                         .padding(.top, 12)
+                        SingerSwitcher()
 
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 20) {
-                            ForEach(SongData.albums, id: \.name) { album in
+                            ForEach(SongData.albums(for: singerStore.singer), id: \.name) { album in
                                 NavigationLink {
                                     AlbumDetailView(albumName: album.name, year: album.year, songs: album.songs)
                                 } label: {
                                     VStack(alignment: .leading, spacing: 8) {
-                                        DoodleCover(title: album.name, year: album.year)
+                                        DoodleCover(title: album.name, year: album.year, seedSalt: singerStore.singer.rawValue)
                                         Text(album.name)
                                             .font(.system(size: 16, weight: .black, design: .rounded))
                                             .foregroundStyle(Theme.ink)
@@ -61,13 +63,13 @@ struct AlbumDetailView: View {
             PaperBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    DoodleCover(title: albumName, year: year)
+                    DoodleCover(title: albumName, year: year, seedSalt: songs.first?.singer.rawValue ?? "")
                         .frame(maxWidth: 300)
                         .frame(maxWidth: .infinity)
                     Text(albumName)
                         .font(.system(size: 32, weight: .black, design: .rounded))
                         .foregroundStyle(Theme.ink)
-                    Text("\(year) · 陈奕迅 · 涂鸦封面为原创绘制")
+                    Text("\(year) · \(songs.first?.singer.name ?? "") · 涂鸦封面为原创绘制")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Theme.muted)
                     ForEach(songs) { song in
@@ -111,6 +113,7 @@ struct AlbumDetailView: View {
 
 struct FavoritesView: View {
     @EnvironmentObject var favorites: FavoritesStore
+    @EnvironmentObject var singerStore: SingerStore
     @State private var selectedSong: Song?
     var body: some View {
         NavigationStack {
@@ -122,13 +125,14 @@ struct FavoritesView: View {
                             Text("收藏")
                                 .font(.system(size: 36, weight: .black, design: .rounded))
                                 .foregroundStyle(Theme.ink)
-                            Text("点过的爱心都在这里")
+                            Text("\(singerStore.singer.name) · 点过的爱心都在这里")
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(Theme.muted)
                         }
                         .padding(.top, 12)
+                        SingerSwitcher()
 
-                        let favs = SongData.songs.filter { favorites.contains($0.id) }
+                        let favs = SongData.songs(for: singerStore.singer).filter { favorites.contains($0.id) }
                         if favs.isEmpty {
                             VStack(spacing: 12) {
                                 Image(systemName: "heart")
@@ -145,7 +149,7 @@ struct FavoritesView: View {
                             ForEach(favs) { song in
                                 Button { selectedSong = song } label: {
                                     HStack(spacing: 14) {
-                                        DoodleCover(title: song.album, year: song.year)
+                                        DoodleCover(title: song.album, year: song.year, seedSalt: song.singer.rawValue)
                                             .frame(width: 62, height: 62)
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text("《\(song.title)》")

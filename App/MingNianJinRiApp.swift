@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct MingNianJinRiApp: App {
     @StateObject private var favorites = FavoritesStore()
+    @StateObject private var singerStore = SingerStore()
     var body: some Scene {
         WindowGroup {
             TabView {
@@ -15,6 +16,7 @@ struct MingNianJinRiApp: App {
             }
             .tint(Color(red: 0.94, green: 0.45, blue: 0.12))
             .environmentObject(favorites)
+            .environmentObject(singerStore)
         }
     }
 }

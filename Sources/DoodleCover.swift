@@ -4,9 +4,10 @@ import SwiftUI
 struct DoodleCover: View {
     let title: String
     let year: Int
+    var seedSalt: String = ""
 
     private var seed: Int {
-        title.unicodeScalars.reduce(7) { $0 &* 31 &+ Int($1.value) }
+        (seedSalt + title).unicodeScalars.reduce(7) { $0 &* 31 &+ Int($1.value) }
     }
     private var palette: [Color] {
         let sets: [[Color]] = [

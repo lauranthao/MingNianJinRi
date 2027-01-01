@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DayDetailView: View {
     let info: DayInfo
+    var singer: Singer = .eason
     @Environment(\.dismiss) var dismiss
     @State private var revealed = false
     @State private var segmentIndex = 0
@@ -9,7 +10,7 @@ struct DayDetailView: View {
     @State private var showSongDetail = false
 
     var body: some View {
-        let pick = LyricPicker.pick(for: info)
+        let pick = LyricPicker.pick(for: info, singer: singer)
         let segments = pick.song.segments
         let shown = segments[segmentIndex % segments.count]
         ZStack {
@@ -69,7 +70,7 @@ struct DayDetailView: View {
                         }
                     } label: {
                         HStack(spacing: 14) {
-                            DoodleCover(title: pick.song.album, year: pick.song.year)
+                            DoodleCover(title: pick.song.album, year: pick.song.year, seedSalt: pick.song.singer.rawValue)
                                 .frame(width: 74, height: 74)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("《\(pick.song.title)》")
@@ -160,7 +161,7 @@ struct SongDetailView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    DoodleCover(title: song.album, year: song.year)
+                    DoodleCover(title: song.album, year: song.year, seedSalt: song.singer.rawValue)
                         .frame(maxWidth: 280)
                         .frame(maxWidth: .infinity)
                     HStack(alignment: .center) {
@@ -174,7 +175,7 @@ struct SongDetailView: View {
                         detailRow("作词", song.lyricist)
                         detailRow("出处专辑", "《\(song.album)》")
                         detailRow("发行年份", "\(song.year)")
-                        detailRow("演唱", "陈奕迅")
+                        detailRow("演唱", song.singer.name)
                     }
                     .padding(18)
                     .frame(maxWidth: .infinity, alignment: .leading)
