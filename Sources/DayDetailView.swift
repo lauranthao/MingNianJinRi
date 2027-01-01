@@ -3,6 +3,7 @@ import SwiftUI
 struct DayDetailView: View {
     @EnvironmentObject var favorites: FavoritesStore
     @EnvironmentObject var player: PreviewPlayer
+    @EnvironmentObject var specialDays: SpecialDaysStore
     let info: DayInfo
     var singer: Singer = .eason
     @Environment(\.dismiss) var dismiss
@@ -38,6 +39,10 @@ struct DayDetailView: View {
                     }
                     .foregroundStyle(Theme.ink)
 
+                    ForEach(specialDays.matching(month: info.month, day: info.day)) { special in
+                        SpecialDayBanner(special: special, info: info, singer: singer)
+                    }
+
                     // 拆歌词：逐字散开再拼回
                     VStack(alignment: .leading, spacing: 12) {
                         Text("拆开这一句")
@@ -49,7 +54,7 @@ struct DayDetailView: View {
                         } label: {
                             Text(revealed ? "拼回去" : "拆开它")
                                 .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Theme.onInk)
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 9)
                                 .background(Theme.ink)
@@ -90,7 +95,7 @@ struct DayDetailView: View {
                                 .foregroundStyle(Theme.orange)
                         }
                         .padding(16)
-                        .background(Color.white.opacity(0.5))
+                        .background(Theme.card)
                         .clipShape(RoundedRectangle(cornerRadius: 20))
                         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.line, lineWidth: 1))
                         .rotation3DEffect(.degrees(flipped ? 360 : 0), axis: (x: 0, y: 1, z: 0))
@@ -108,6 +113,7 @@ struct DayDetailView: View {
                                 .foregroundStyle(Theme.muted)
                         }
                         Spacer()
+                        AppleMusicButton(song: pick.song)
                     }
                     HStack(spacing: 14) {
                         HeartButton(songID: pick.song.id, size: 24)
@@ -149,7 +155,7 @@ struct SplitLyricView: View {
                     .font(.system(size: 26, weight: .black, design: .rounded))
                     .foregroundStyle(idx % 5 == 2 ? Theme.orange : Theme.ink)
                     .frame(width: 46, height: 52)
-                    .background(Color.white.opacity(0.75))
+                    .background(Theme.card)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
                     .rotationEffect(.degrees(revealed ? Double((idx * 37) % 17) - 8 : 0))
@@ -199,6 +205,7 @@ struct SongDetailView: View {
                         }
                         Spacer()
                     }
+                    AppleMusicButton(song: song)
                     VStack(alignment: .leading, spacing: 10) {
                         detailRow("作词", song.lyricist)
                         detailRow("出处专辑", "《\(song.album)》")

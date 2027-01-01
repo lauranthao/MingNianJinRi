@@ -6,6 +6,8 @@ struct MingNianJinRiApp: App {
     @StateObject private var singerStore = SingerStore()
     @StateObject private var player = PreviewPlayer()
     @StateObject private var updater = UpdateChecker()
+    @StateObject private var specialDays = SpecialDaysStore()
+    @AppStorage("appearanceMode") private var appearanceMode = AppearanceMode.system.rawValue
     @Environment(\.openURL) private var openURL
     var body: some Scene {
         WindowGroup {
@@ -46,11 +48,13 @@ struct MingNianJinRiApp: App {
                     secondaryButton: .cancel(Text("稍后")) { updater.skipCurrent() }
                 )
             }
+            .preferredColorScheme(AppearanceMode(rawValue: appearanceMode)?.colorScheme)
             .task { await updater.checkOnLaunch() }
             .environmentObject(favorites)
             .environmentObject(singerStore)
             .environmentObject(player)
             .environmentObject(updater)
+            .environmentObject(specialDays)
         }
     }
 }

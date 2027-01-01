@@ -152,6 +152,7 @@ final class PreviewPlayer: ObservableObject {
             let artistName: String?
             let trackName: String?
             let previewUrl: String?
+            let trackViewUrl: String?
         }
         let results: [Track]
     }
@@ -159,14 +160,28 @@ final class PreviewPlayer: ObservableObject {
     private static func fetchPreviewURL(for song: Song) async throws -> URL? {
         // 依次查港/台/大陆/美区曲库，任一区严格匹配到就用
         for country in ["HK", "TW", "CN", "US"] {
-            if let url = try await search(song: song, country: country) {
+            if let found = try await search(song: song, country: country), let url = found.preview {
                 return url
             }
         }
         return nil
     }
 
-    private static func search(song: Song, country: String) async throws -> URL? {
+    /// Apple Music 完整版链接：美区优先严格匹配曲目直达；
+    /// 找不到精确曲目就打开美区搜索页，不冒充。
+    func appleMusicURL(for song: Song) async -> URL {
+        for country in ["US", "HK", "TW", "CN"] {
+            if let found = try? await Self.search(song: song, country: country),
+               let link = found.trackView {
+                return link
+            }
+        }
+        var comps = URLComponents(string: "https://music.apple.com/us/search")!
+        comps.queryItems = [URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)")]
+        return comps.url ?? URL(string: "https://music.apple.com/us")!
+    }
+
+    private static func search(song: Song, country: String) async throws -> (preview: URL?, trackView: URL?)? {
         var comps = URLComponents(string: "https://itunes.apple.com/search")!
         comps.queryItems = [
             URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)"),
@@ -184,15 +199,17 @@ final class PreviewPlayer: ObservableObject {
         let aliases = (artistAliases[song.singer] ?? [song.singer.name]).map(normalize)
         let wantTitle = normalize(song.title)
         // 优先：歌手全对 + 歌名全对；其次歌手包含别名 + 歌名全对。歌名不对一律不用。
-        var fallback: URL?
+        var fallback: (preview: URL?, trackView: URL?)?
         for track in decoded.results {
-            guard let preview = track.previewUrl, let previewURL = URL(string: preview),
-                  let artist = track.artistName, let title = track.trackName else { continue }
+            guard let artist = track.artistName, let title = track.trackName else { continue }
             guard normalize(title) == wantTitle else { continue }
+            let previewURL = track.previewUrl.flatMap { URL(string: $0) }
+            let trackViewURL = track.trackViewUrl.flatMap { URL(string: $0) }
+            guard previewURL != nil || trackViewURL != nil else { continue }
             let artistNorm = normalize(artist)
-            if aliases.contains(artistNorm) { return previewURL }
+            if aliases.contains(artistNorm) { return (previewURL, trackViewURL) }
             if fallback == nil, aliases.contains(where: { artistNorm.contains($0) }) {
-                fallback = previewURL
+                fallback = (previewURL, trackViewURL)
             }
         }
         return fallback
@@ -231,7 +248,7 @@ struct PlayButton: View {
                 } else {
                     Image(systemName: (isCurrent && player.isPlaying) ? "pause.fill" : "play.fill")
                         .font(.system(size: size * 0.42, weight: .black))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(isCurrent ? Theme.onInk : .white)
                         .offset(x: (isCurrent && player.isPlaying) ? 0 : size * 0.04)
                 }
             }

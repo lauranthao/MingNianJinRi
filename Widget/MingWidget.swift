@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import UIKit
 
 struct MingEntry: TimelineEntry {
     let date: Date
@@ -39,12 +40,75 @@ struct MingWidgetView: View {
     var entry: MingEntry
     @Environment(\.widgetFamily) var family
 
-    private let paper = Color(red: 0.98, green: 0.96, blue: 0.91)
-    private let ink = Color(red: 0.12, green: 0.11, blue: 0.10)
+    // 跟随系统深色：浅色米白纸面，深色暖炭纸面
+    private var paper: Color { Self.dynamic(light: (0.98, 0.96, 0.91), dark: (0.10, 0.09, 0.08)) }
+    private var ink: Color { Self.dynamic(light: (0.12, 0.11, 0.10), dark: (0.95, 0.92, 0.86)) }
     private let orange = Color(red: 0.94, green: 0.45, blue: 0.12)
-    private let muted = Color(red: 0.45, green: 0.42, blue: 0.38)
+    private var muted: Color { Self.dynamic(light: (0.45, 0.42, 0.38), dark: (0.68, 0.64, 0.58)) }
+
+    private static func dynamic(light: (Double, Double, Double),
+                                dark: (Double, Double, Double)) -> Color {
+        Color(uiColor: UIColor { trait in
+            let c = trait.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
 
     var body: some View {
+        switch family {
+        case .accessoryCircular:
+            accessoryCircular
+        case .accessoryRectangular:
+            accessoryRectangular
+        case .accessoryInline:
+            Text("\(entry.info.month).\(entry.info.day) 「\(entry.segment)」")
+                .containerBackground(for: .widget) { Color.clear }
+        default:
+            systemWidget
+        }
+    }
+
+    // MARK: - 锁屏小组件
+
+    private var accessoryCircular: some View {
+        VStack(spacing: 1) {
+            Image(systemName: "music.note")
+                .font(.system(size: 13, weight: .black))
+            Text("\(entry.info.month).\(entry.info.day)")
+                .font(.system(size: 17, weight: .black, design: .rounded))
+            Text(entry.info.weekdayName)
+                .font(.system(size: 9, weight: .bold))
+        }
+        .widgetAccentable()
+        .containerBackground(for: .widget) { Color.clear }
+    }
+
+    private var accessoryRectangular: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Text("\(entry.info.month).\(entry.info.day) \(entry.info.weekdayName)")
+                    .font(.system(size: 13, weight: .black, design: .rounded))
+                Text("农历\(entry.info.lunarText)")
+                    .font(.system(size: 11, weight: .medium))
+                    .opacity(0.75)
+            }
+            Text("「\(entry.segment)」")
+                .font(.system(size: 15, weight: .black, design: .rounded))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            Text("《\(entry.songTitle)》· 陈奕迅")
+                .font(.system(size: 11, weight: .bold))
+                .opacity(0.8)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .widgetAccentable()
+        .containerBackground(for: .widget) { Color.clear }
+    }
+
+    // MARK: - 桌面小组件
+
+    private var systemWidget: some View {
         VStack(alignment: .leading, spacing: family == .systemSmall ? 5 : 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(entry.info.month).\(entry.info.day)")
@@ -90,7 +154,7 @@ struct MingWidget: Widget {
             MingWidgetView(entry: entry)
         }
         .configurationDisplayName("明年今日")
-        .description("每日一句歌词，配公历、农历、节气与节日。")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("每日一句歌词，配公历、农历、节气与节日。桌面与锁屏都能放。")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

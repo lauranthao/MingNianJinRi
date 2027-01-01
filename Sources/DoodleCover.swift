@@ -48,7 +48,7 @@ struct DoodleCover: View {
         GeometryReader { geo in
             let w = geo.size.width
             ZStack(alignment: .top) {
-                Theme.paper
+                Theme.coverPaper
 
                 // 肖像（透明底，贴纸式悬浮在纸面上；下缘裁到地面线处）
                 Image("cover-\(singer.rawValue)-\(poseSuffix)")
@@ -71,7 +71,7 @@ struct DoodleCover: View {
                     Text(title)
                         .font(.custom("STKaiti", size: titleSize(w)))
                         .fontWeight(.bold)
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.coverInk)
                         .lineLimit(2)
                         .minimumScaleFactor(0.45)
                         .multilineTextAlignment(titleTextAlignment)
@@ -85,13 +85,13 @@ struct DoodleCover: View {
                         Text(englishName)
                             .font(.system(size: w * 0.038, weight: .semibold, design: .monospaced))
                             .tracking(w * 0.016)
-                            .foregroundStyle(Theme.ink.opacity(0.72))
+                            .foregroundStyle(Theme.coverInk.opacity(0.72))
                     }
                     Spacer()
                     if w > 110 {
                         Text("\(year)")
                             .font(.system(size: w * 0.042, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Theme.muted)
+                            .foregroundStyle(Theme.coverMuted)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
@@ -149,14 +149,14 @@ struct DoodleCover: View {
                           control: CGPoint(x: w / 2, y: y + h * 0.006))
         line.addQuadCurve(to: CGPoint(x: inset, y: y),
                           control: CGPoint(x: w / 2, y: y + h * 0.016))
-        ctx.fill(line, with: .color(Theme.ink))
+        ctx.fill(line, with: .color(Theme.coverInk))
     }
 
     // MARK: - 道具母题（画在标题对侧留白处）
 
     private func drawProp(_ ctx: GraphicsContext, _ size: CGSize) {
         let w = size.width
-        let ink = Theme.ink, orange = Theme.orange
+        let ink = Theme.coverInk, orange = Theme.orange
         // 标题在左则道具在右，反之亦然；标题居中时按种子选边
         let propOnRight = titleLayout == 0 || (titleLayout == 1 && (seed / 23).magnitude % 2 == 0)
         let cx = w * (propOnRight ? 0.87 : 0.13)
@@ -230,7 +230,7 @@ struct DoodleCover: View {
                                             width: r * 0.9, height: r * 0.9)),
                      with: .color(orange))
             ctx.fill(Path(ellipseIn: CGRect(x: cx - 2, y: cy - 2, width: 4, height: 4)),
-                     with: .color(Theme.paper))
+                     with: .color(Theme.coverPaper))
         case .grapes:
             let rows = [3, 4, 3, 2, 1]
             for (row, count) in rows.enumerated() {
@@ -282,13 +282,13 @@ struct DoodleCover: View {
             ctx.fill(hat, with: .color(orange))
             ctx.fill(Path(roundedRect: CGRect(x: cx - r * 1.2, y: cy + r * 0.55,
                                               width: r * 2.4, height: r * 0.5),
-                          cornerRadius: r * 0.25), with: .color(Theme.paper))
+                          cornerRadius: r * 0.25), with: .color(Theme.coverPaper))
             ctx.stroke(Path(roundedRect: CGRect(x: cx - r * 1.2, y: cy + r * 0.55,
                                                 width: r * 2.4, height: r * 0.5),
                             cornerRadius: r * 0.25), with: .color(ink.opacity(0.5)), lineWidth: lw * 0.7)
             ctx.fill(Path(ellipseIn: CGRect(x: cx + r * 1.05, y: cy - r * 1.15,
                                             width: r * 0.55, height: r * 0.55)),
-                     with: .color(Theme.paper))
+                     with: .color(Theme.coverPaper))
             ctx.stroke(Path(ellipseIn: CGRect(x: cx + r * 1.05, y: cy - r * 1.15,
                                               width: r * 0.55, height: r * 0.55)),
                        with: .color(ink.opacity(0.5)), lineWidth: lw * 0.7)

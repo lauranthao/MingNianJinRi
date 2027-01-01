@@ -4,6 +4,7 @@ struct HomeView: View {
     @EnvironmentObject var singerStore: SingerStore
     @EnvironmentObject var favorites: FavoritesStore
     @EnvironmentObject var player: PreviewPlayer
+    @EnvironmentObject var specialDays: SpecialDaysStore
     @State private var displayYear: Int
     @State private var displayMonth: Int
     @State private var selected: DayInfo?
@@ -27,6 +28,9 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         header
                         SingerSwitcher()
+                        ForEach(specialDays.matching(month: todayInfo.month, day: todayInfo.day)) { special in
+                            SpecialDayBanner(special: special, info: todayInfo, singer: singerStore.singer)
+                        }
                         todayCard
                         monthHeader
                         weekdayRow
@@ -43,6 +47,7 @@ struct HomeView: View {
                     .environmentObject(favorites)
                     .environmentObject(singerStore)
                     .environmentObject(player)
+                    .environmentObject(specialDays)
             }
             .onAppear {
                 let pick = LyricPicker.pick(for: todayInfo, singer: singerStore.singer)
@@ -139,13 +144,14 @@ struct HomeView: View {
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer()
+                AppleMusicButton(song: pick.song)
             }
             Button {
                 selected = todayInfo
             } label: {
                 Text("拆开这一句 →")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onInk)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
                     .background(Theme.ink)
@@ -154,7 +160,7 @@ struct HomeView: View {
             .buttonStyle(.plain)
         }
         .padding(18)
-        .background(Color.white.opacity(0.45))
+        .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.line, lineWidth: 1))
     }
@@ -212,7 +218,8 @@ struct HomeView: View {
         return LazyVGrid(columns: columns, spacing: 6) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
                 if let info = cell {
-                    DayCell(info: info, isToday: isSameDay(info, todayInfo)) {
+                    DayCell(info: info, isToday: isSameDay(info, todayInfo),
+                            isSpecial: !specialDays.matching(month: info.month, day: info.day).isEmpty) {
                         selected = info
                     }
                 } else {
@@ -258,6 +265,7 @@ extension DayInfo: Identifiable {
 struct DayCell: View {
     let info: DayInfo
     let isToday: Bool
+    var isSpecial = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -265,15 +273,15 @@ struct DayCell: View {
                 Text("\(info.day)")
                     .font(.system(size: 19, weight: isToday ? .black : .bold, design: .rounded))
                     .foregroundStyle(isToday ? .white : (info.weekday == 1 || info.weekday == 7 ? Theme.orange : Theme.ink))
-                Text(info.festival ?? info.solarTerm ?? info.lunarShort)
+                Text(isSpecial ? "专属日" : (info.festival ?? info.solarTerm ?? info.lunarShort))
                     .font(.system(size: 10, weight: (info.festival != nil || info.solarTerm != nil) ? .bold : .regular))
-                    .foregroundStyle(isToday ? .white.opacity(0.9) : ((info.festival != nil || info.solarTerm != nil) ? Theme.orange : Theme.muted))
+                    .foregroundStyle(isToday ? .white.opacity(0.9) : ((isSpecial || info.festival != nil || info.solarTerm != nil) ? Theme.orange : Theme.muted))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 58)
-            .background(isToday ? Theme.orange : Color.white.opacity(0.4))
+            .background(isToday ? Theme.orange : Theme.card)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)

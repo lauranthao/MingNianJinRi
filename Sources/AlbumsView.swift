@@ -109,7 +109,7 @@ struct AlbumsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(Color.white.opacity(0.75))
+        .background(Theme.card)
         .clipShape(Capsule())
         .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
     }

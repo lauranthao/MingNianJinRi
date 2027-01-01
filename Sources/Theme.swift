@@ -1,12 +1,33 @@
 import SwiftUI
+import UIKit
 
 enum Theme {
-    static let paper = Color(red: 0.98, green: 0.96, blue: 0.91)
-    static let ink = Color(red: 0.12, green: 0.11, blue: 0.10)
+    /// 深色模式：跟随系统外观自动切换（设置里也可手动选浅色/深色）。
+    /// 浅色是原来的米白纸面，深色是暖炭纸面，橙色点缀不变。
+    private static func dynamic(light: (Double, Double, Double),
+                                dark: (Double, Double, Double),
+                                alpha: Double = 1,
+                                darkAlpha: Double? = nil) -> Color {
+        Color(uiColor: UIColor { trait in
+            let isDark = trait.userInterfaceStyle == .dark
+            let c = isDark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2,
+                           alpha: isDark ? (darkAlpha ?? alpha) : alpha)
+        })
+    }
+    static let paper = dynamic(light: (0.98, 0.96, 0.91), dark: (0.10, 0.09, 0.08))
+    static let ink = dynamic(light: (0.12, 0.11, 0.10), dark: (0.95, 0.92, 0.86))
+    /// 压在 ink 色按钮上的字：浅色白字，深色墨字
+    static let onInk = dynamic(light: (1, 1, 1), dark: (0.12, 0.11, 0.10))
     static let orange = Color(red: 0.94, green: 0.45, blue: 0.12)
-    static let muted = Color(red: 0.45, green: 0.42, blue: 0.38)
-    static let card = Color.white.opacity(0.65)
-    static let line = Color(red: 0.12, green: 0.11, blue: 0.10).opacity(0.18)
+    static let muted = dynamic(light: (0.45, 0.42, 0.38), dark: (0.68, 0.64, 0.58))
+    static let card = dynamic(light: (1, 1, 1), dark: (1, 1, 1), alpha: 0.65, darkAlpha: 0.08)
+    static let cardSoft = dynamic(light: (1, 1, 1), dark: (1, 1, 1), alpha: 0.45, darkAlpha: 0.05)
+    static let line = dynamic(light: (0.12, 0.11, 0.10), dark: (0.95, 0.92, 0.86), alpha: 0.18)
+    /// 封面永远是米白纸面（墨线肖像在深色底上看不清），不随深色模式变
+    static let coverPaper = Color(red: 0.98, green: 0.96, blue: 0.91)
+    static let coverInk = Color(red: 0.12, green: 0.11, blue: 0.10)
+    static let coverMuted = Color(red: 0.45, green: 0.42, blue: 0.38)
 }
 
 struct PaperBackground: View {
@@ -102,7 +123,7 @@ struct SingerSwitcher: View {
                             .foregroundStyle(singerStore.singer == singer ? .white : Theme.ink)
                             .padding(.horizontal, 15)
                             .padding(.vertical, 8)
-                            .background(singerStore.singer == singer ? Theme.orange : Color.white.opacity(0.55))
+                            .background(singerStore.singer == singer ? Theme.orange : Theme.card)
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(singerStore.singer == singer ? Theme.orange : Theme.line, lineWidth: 1))
                     }
