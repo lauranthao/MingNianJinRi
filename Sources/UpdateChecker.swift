@@ -156,7 +156,7 @@ struct SettingsView: View {
                             Text("歌手")
                                 .font(.system(size: 18, weight: .black, design: .rounded))
                                 .foregroundStyle(Theme.ink)
-                            Text("日历只显示一位歌手，默认陈奕迅。在这里切换，每日一句、专辑画册、收藏随之更换。")
+                            Text("日历只显示一位歌手，默认陈奕迅。在这里切换，每日一句、专辑画册、收藏和桌面 / 锁屏小组件随之更换。")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.muted)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {

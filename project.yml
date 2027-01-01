@@ -11,6 +11,7 @@ targets:
       - path: App
         excludes:
           - Info.plist
+          - MingNianJinRi.entitlements
       - path: Sources
       - path: Shared
     # build9: 小组件 appex 重新嵌入。注意自签工具须连扩展一起签，
@@ -23,12 +24,13 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.haostudio.mingnianjinri
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "16"
+        CURRENT_PROJECT_VERSION: "17"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: App/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: App/MingNianJinRi.entitlements
         CODE_SIGNING_ALLOWED: "NO"
   MingWidget:
     type: app-extension
@@ -37,15 +39,17 @@ targets:
       - path: Widget
         excludes:
           - Info.plist
+          - MingWidget.entitlements
       - path: Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.haostudio.mingnianjinri.widget
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "16"
+        CURRENT_PROJECT_VERSION: "17"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: Widget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widget/MingWidget.entitlements
         SKIP_INSTALL: "YES"
         CODE_SIGNING_ALLOWED: "NO"

@@ -10,6 +10,10 @@
   iOS 17+ · iPhone / iPad / duo · 十位歌手 · 1562 首歌 · <a href="LICENSE">MIT 开源</a>
 </p>
 
+<p align="center">
+  官网：<a href="https://lauranthao.github.io/MingNianJinRi/">https://lauranthao.github.io/MingNianJinRi/</a>
+</p>
+
 ---
 
 「明年今日」是一本歌词日历。
@@ -66,7 +70,7 @@
 - 生日 · 纪念日：桌面小 / 中 / 大尺寸，倒计时加那天的专属歌词，
   添加后长按小组件编辑，填名字和日期
 - 锁屏三种样式：圆形、矩形、一行，两个小组件都能放
-- 默认陈奕迅，每天零点自动更新，跟随系统深色模式
+- 歌手跟随设置里的选择，切换后小组件随之更换；每天零点自动更新，跟随系统深色模式
 
 ### 放歌
 
@@ -132,13 +136,16 @@ open MingNianJinRi.xcodeproj
 打包未签名 IPA：
 
 ```bash
-bash scripts/build_ipa.sh 16
+bash scripts/build_ipa.sh 17
 ```
 
 小组件有两个：每日歌词（桌面小 / 中 / 大、锁屏三种样式）
 与生日 · 纪念日（倒计时加专属歌词，长按编辑填名字和日期）。
-默认陈奕迅，每天零点自动换一句。
-自签时须连小组件扩展一起签，只签主 App 时小组件不会出现。
+两个小组件的歌手都跟随设置里的选择，切换歌手后随之更换，
+每天零点自动换一句。自签时须连小组件扩展一起签并保留
+App Group（group.com.haostudio.mingnianjinri），
+只签主 App 时小组件不会出现；共享容器被剥掉时，
+长按小组件编辑可直接指定歌手。
 
 ## 开源许可
 
