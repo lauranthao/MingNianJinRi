@@ -1,7 +1,7 @@
 steps:
   - label: "build IPA"
-    command: "bash scripts/build_ipa.sh 21"
+    command: "bash scripts/build_ipa.sh 22"
     artifact_paths:
-      - "MingNianJinRi-0.1.0-build21.ipa"
+      - "MingNianJinRi-0.1.0-build22.ipa"
     agents:
       queue: "macos"

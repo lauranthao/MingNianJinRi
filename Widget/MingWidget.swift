@@ -42,6 +42,8 @@ struct MingEntry: TimelineEntry {
 }
 
 struct MingProvider: TimelineProvider {
+    /// 固定歌手版小组件写死歌手；nil 时跟随 App 设置（共享容器）。
+    var fixedSinger: Singer? = nil
     func placeholder(in context: Context) -> MingEntry { entry(for: Date()) }
     func getSnapshot(in context: Context, completion: @escaping (MingEntry) -> Void) {
         completion(entry(for: Date()))
@@ -59,7 +61,7 @@ struct MingProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .after(next)))
     }
     private func entry(for date: Date) -> MingEntry {
-        entry(for: date, singer: SharedSingerSelection.load())
+        entry(for: date, singer: fixedSinger ?? SharedSingerSelection.load())
     }
     func entry(for date: Date, singer: Singer) -> MingEntry {
         let info = CalendarEngine.info(for: date)
@@ -304,62 +306,24 @@ struct MingWidget: Widget {
 }
 
 
-// MARK: - 每日歌词小组件（选歌手版）
-// 自签工具常剥掉 App Group 共享容器，上面那个静态小组件就读不到 App
-// 设置里的歌手、一直停在陈奕迅。这个是全新 kind 的可配置小组件：
-// 添加后长按 → 编辑直接选歌手，不依赖共享容器，一定生效。
+// MARK: - 每日歌词小组件（歌手版）
+// 自签工具常剥掉 App Group 共享容器，静态跟随版就读不到 App 设置里的
+// 歌手、一直停在陈奕迅。build20 的可配置版（AppIntent 长按编辑选歌手）
+// 在 chen 真机自签下选完只剩骨架占位、时间线不下发（build21 实测）。
+// 改为十位歌手各一个静态小组件：添加时在小组件库里直接选歌手版，
+// 走和跟随版同一条已验证能显示的静态路线，不依赖共享容器、不依赖
+// AppIntent 配置解析，一定生效。换歌手删掉重加对应歌手版即可。
 // 不要改上面 MingWidget 的 kind/配置类型（已放桌面的会空白）。
 
-enum SingerOption: String, AppEnum {
-    case eason, jacky, ronald, leslie, gareth, joker, jason, dean, ronghao, eric
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "歌手"
-    static var caseDisplayRepresentations: [SingerOption: DisplayRepresentation] = [
-        .eason: "陈奕迅", .jacky: "张学友", .ronald: "郑中基", .leslie: "张国荣",
-        .gareth: "汤令山", .joker: "薛之谦", .jason: "张杰", .dean: "丁世光",
-        .ronghao: "李荣浩", .eric: "周兴哲",
-    ]
-    var singer: Singer { Singer(rawValue: rawValue) ?? .eason }
-}
-
-struct SingerIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "每日歌词 · 选歌手"
-    static var description = IntentDescription("选一位歌手，小组件每天显示他的一句歌词。")
-    @Parameter(title: "歌手", default: .eason)
-    var singer: SingerOption
-    init() {}
-}
-
-struct SingerProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> MingEntry {
-        MingProvider().entry(for: Date(), singer: .eason)
-    }
-    func snapshot(for configuration: SingerIntent, in context: Context) async -> MingEntry {
-        MingProvider().entry(for: Date(), singer: configuration.singer.singer)
-    }
-    func timeline(for configuration: SingerIntent, in context: Context) async -> Timeline<MingEntry> {
-        let cal = CalendarEngine.gregorian
-        let now = Date()
-        let singer = configuration.singer.singer
-        var entries: [MingEntry] = [MingProvider().entry(for: now, singer: singer)]
-        for offset in 1...7 {
-            if let day = cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: now)) {
-                entries.append(MingProvider().entry(for: day, singer: singer))
-            }
-        }
-        let next = cal.date(byAdding: .day, value: 8, to: cal.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
-        return Timeline(entries: entries, policy: .after(next))
-    }
-}
-
-struct MingSingerWidget: Widget {
+struct SingerStaticWidget: Widget {
+    let singer: Singer
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "MingNianJinRiSingerWidget",
-                               intent: SingerIntent.self,
-                               provider: SingerProvider()) { entry in
+        StaticConfiguration(kind: "MingNianJinRiSinger-\(singer.rawValue)",
+                            provider: MingProvider(fixedSinger: singer)) { entry in
             MingWidgetView(entry: entry)
         }
-        .configurationDisplayName("每日歌词 · 选歌手")
-        .description("添加后长按小组件，编辑里选歌手。桌面与锁屏都能放。")
+        .configurationDisplayName("每日歌词 · \(singer.name)")
+        .description("每天一句\(singer.name)的歌词，配公历、农历、节气与节日。桌面与锁屏都能放。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
@@ -797,7 +761,16 @@ struct SpecialDayWidget: Widget {
 struct MingWidgetBundle: WidgetBundle {
     var body: some Widget {
         MingWidget()
-        MingSingerWidget()
+        SingerStaticWidget(singer: .eason)
+        SingerStaticWidget(singer: .jacky)
+        SingerStaticWidget(singer: .ronald)
+        SingerStaticWidget(singer: .leslie)
+        SingerStaticWidget(singer: .gareth)
+        SingerStaticWidget(singer: .joker)
+        SingerStaticWidget(singer: .jason)
+        SingerStaticWidget(singer: .dean)
+        SingerStaticWidget(singer: .ronghao)
+        SingerStaticWidget(singer: .eric)
         SpecialDayWidget()
     }
 }
