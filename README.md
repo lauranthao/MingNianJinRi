@@ -95,7 +95,7 @@ open MingNianJinRi.xcodeproj
 打包未签名 IPA：
 
 ```bash
-bash scripts/build_ipa.sh 7
+bash scripts/build_ipa.sh 8
 ```
 
 桌面小组件源码在 `Widget/`。当前版本暂不嵌入扩展，

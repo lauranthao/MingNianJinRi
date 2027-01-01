@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 portrait-raw/ 的 AI 肖像处理成 App 素材：
+"""把 portrait-raw2/ 的 AI 肖像处理成 App 素材：
 奶油底转透明（按与底色的距离做软 alpha），缩到 900px，
 写入 App/Assets.xcassets/<name>.imageset/。
 App 内 DoodleCover 按种子选图、翻转、缩放、叠专辑名与道具。"""
@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageEnhance
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAW = os.path.join(ROOT, "portrait-raw")
+RAW = os.path.join(ROOT, "portrait-raw2")
 ASSETS = os.path.join(ROOT, "App", "Assets.xcassets")
 SIZE = 900
 
