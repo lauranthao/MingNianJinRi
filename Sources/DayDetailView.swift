@@ -70,7 +70,7 @@ struct DayDetailView: View {
                         }
                     } label: {
                         HStack(spacing: 14) {
-                            DoodleCover(title: pick.song.album, year: pick.song.year, seedSalt: pick.song.singer.rawValue)
+                            DoodleCover(title: pick.song.album, year: pick.song.year, seedSalt: pick.song.singer.rawValue, singerName: pick.song.singer.name)
                                 .frame(width: 74, height: 74)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text("《\(pick.song.title)》")
@@ -95,6 +95,18 @@ struct DayDetailView: View {
                     }
                     .buttonStyle(.plain)
 
+                    HStack(spacing: 14) {
+                        PlayButton(song: pick.song, size: 48)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("放这一首")
+                                .font(.system(size: 16, weight: .black, design: .rounded))
+                                .foregroundStyle(Theme.ink)
+                            Text("官方 30 秒试听")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                    }
                     HStack(spacing: 14) {
                         HeartButton(songID: pick.song.id, size: 24)
                         Text("收藏这一首")
@@ -161,7 +173,7 @@ struct SongDetailView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    DoodleCover(title: song.album, year: song.year, seedSalt: song.singer.rawValue)
+                    DoodleCover(title: song.album, year: song.year, seedSalt: song.singer.rawValue, singerName: song.singer.name)
                         .frame(maxWidth: 280)
                         .frame(maxWidth: .infinity)
                     HStack(alignment: .center) {
@@ -170,6 +182,18 @@ struct SongDetailView: View {
                             .foregroundStyle(Theme.ink)
                         Spacer()
                         HeartButton(songID: song.id, size: 26)
+                    }
+                    HStack(spacing: 14) {
+                        PlayButton(song: song, size: 54)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("播放试听")
+                                .font(.system(size: 17, weight: .black, design: .rounded))
+                                .foregroundStyle(Theme.ink)
+                            Text("官方 30 秒试听 · 找不到会明确提示")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         detailRow("作词", song.lyricist)

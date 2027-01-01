@@ -184,21 +184,21 @@ enum SongData {
     ]
 
     static var songs: [Song] {
-        easonSongs + jackySongs + ronaldSongs + leslieSongs + garethSongs + jokerSongs + jasonSongs + deanSongs + ronghaoSongs + ericSongs
+        easonSongs + easonExtraSongs + jackySongs + jackyExtraSongs + ronaldSongs + ronaldExtraSongs + leslieSongs + leslieExtraSongs + garethSongs + garethExtraSongs + jokerSongs + jokerExtraSongs + jasonSongs + jasonExtraSongs + deanSongs + deanExtraSongs + ronghaoSongs + ronghaoExtraSongs + ericSongs + ericExtraSongs
     }
 
     static func songs(for singer: Singer) -> [Song] {
         switch singer {
-        case .eason: return easonSongs
-        case .jacky: return jackySongs
-        case .ronald: return ronaldSongs
-        case .leslie: return leslieSongs
-        case .gareth: return garethSongs
-        case .joker: return jokerSongs
-        case .jason: return jasonSongs
-        case .dean: return deanSongs
-        case .ronghao: return ronghaoSongs
-        case .eric: return ericSongs
+        case .eason: return easonSongs + easonExtraSongs
+        case .jacky: return jackySongs + jackyExtraSongs
+        case .ronald: return ronaldSongs + ronaldExtraSongs
+        case .leslie: return leslieSongs + leslieExtraSongs
+        case .gareth: return garethSongs + garethExtraSongs
+        case .joker: return jokerSongs + jokerExtraSongs
+        case .jason: return jasonSongs + jasonExtraSongs
+        case .dean: return deanSongs + deanExtraSongs
+        case .ronghao: return ronghaoSongs + ronghaoExtraSongs
+        case .eric: return ericSongs + ericExtraSongs
         }
     }
 

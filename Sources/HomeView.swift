@@ -123,6 +123,18 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
 
+            HStack(spacing: 14) {
+                PlayButton(song: pick.song, size: 46)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("放这一首")
+                        .font(.system(size: 15, weight: .black, design: .rounded))
+                        .foregroundStyle(Theme.ink)
+                    Text("官方 30 秒试听")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.muted)
+                }
+                Spacer()
+            }
             Button {
                 selected = todayInfo
             } label: {

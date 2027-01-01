@@ -1,0 +1,312 @@
+import SwiftUI
+import AVFoundation
+
+/// 公开试听播放：iTunes Search API 的官方 30 秒试听片段（previewUrl）。
+/// 严格匹配歌手 + 歌名才播；找不到就明确提示，绝不拿别的歌冒充。
+@MainActor
+final class PreviewPlayer: ObservableObject {
+    @Published private(set) var currentSongID: String?
+    @Published private(set) var currentTitle: String = ""
+    @Published private(set) var currentSinger: String = ""
+    @Published private(set) var isPlaying = false
+    @Published private(set) var isLoading = false
+    @Published private(set) var progress: Double = 0      // 0...1
+    @Published private(set) var elapsed: Double = 0       // 秒
+    @Published private(set) var duration: Double = 0      // 秒
+    @Published var notice: String?                       // 找不到/失败的明确提示
+
+    private var player: AVPlayer?
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var loadTask: Task<Void, Never>?
+
+    /// 歌手在曲库里的写法（繁体/英文名），用于严格匹配
+    private static let artistAliases: [Singer: [String]] = [
+        .eason: ["陈奕迅", "陳奕迅", "Eason Chan"],
+        .jacky: ["张学友", "張學友", "Jacky Cheung"],
+        .ronald: ["郑中基", "鄭中基", "Ronald Cheng"],
+        .leslie: ["张国荣", "張國榮", "Leslie Cheung"],
+        .gareth: ["汤令山", "湯令山", "Gareth.T", "Gareth Tong"],
+        .joker: ["薛之谦", "薛之謙", "Joker Xue"],
+        .jason: ["张杰", "張杰", "Jason Zhang"],
+        .dean: ["丁世光", "Dean Ting"],
+        .ronghao: ["李荣浩", "李榮浩", "Li Ronghao"],
+        .eric: ["周兴哲", "周興哲", "Eric Chou"],
+    ]
+
+    func isCurrent(_ song: Song) -> Bool { currentSongID == song.id }
+
+    func toggle(_ song: Song) {
+        if isCurrent(song), player != nil {
+            if isPlaying { pause() } else { resume() }
+            return
+        }
+        play(song)
+    }
+
+    func play(_ song: Song) {
+        loadTask?.cancel()
+        stopInternal()
+        notice = nil
+        currentSongID = song.id
+        currentTitle = song.title
+        currentSinger = song.singer.name
+        isLoading = true
+        progress = 0; elapsed = 0; duration = 0
+        loadTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let url = try await Self.fetchPreviewURL(for: song)
+                if Task.isCancelled { return }
+                guard let url else {
+                    self.isLoading = false
+                    self.notice = "没找到《\(song.title)》的官方试听，这首暂时放不了。"
+                    self.currentSongID = nil
+                    return
+                }
+                self.start(url: url)
+            } catch {
+                if Task.isCancelled { return }
+                self.isLoading = false
+                self.notice = "试听加载失败，检查一下网络再试。"
+                self.currentSongID = nil
+            }
+        }
+    }
+
+    func pause() {
+        player?.pause()
+        isPlaying = false
+    }
+
+    func resume() {
+        guard player != nil else { return }
+        activateSession()
+        player?.play()
+        isPlaying = true
+    }
+
+    func stop() {
+        loadTask?.cancel()
+        stopInternal()
+        currentSongID = nil
+        isPlaying = false
+        isLoading = false
+        progress = 0; elapsed = 0; duration = 0
+    }
+
+    private func stopInternal() {
+        if let timeObserver, let player { player.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
+        player?.pause()
+        player = nil
+        isPlaying = false
+    }
+
+    private func activateSession() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    private func start(url: URL) {
+        activateSession()
+        let item = AVPlayerItem(url: url)
+        let p = AVPlayer(playerItem: item)
+        player = p
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isPlaying = false
+                self.progress = 1
+                self.elapsed = self.duration
+                // 停在结尾，再点播放从头放
+                self.player?.seek(to: .zero)
+                self.progress = 0
+                self.elapsed = 0
+            }
+        }
+        timeObserver = p.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main
+        ) { [weak self] time in
+            Task { @MainActor in
+                guard let self, let item = self.player?.currentItem else { return }
+                let dur = item.duration.seconds
+                if dur.isFinite, dur > 0 { self.duration = dur }
+                self.elapsed = time.seconds
+                if self.duration > 0 { self.progress = min(1, time.seconds / self.duration) }
+            }
+        }
+        isLoading = false
+        p.play()
+        isPlaying = true
+    }
+
+    // MARK: - iTunes Search（公开接口，无需账号）
+
+    private struct SearchResponse: Decodable {
+        struct Track: Decodable {
+            let artistName: String?
+            let trackName: String?
+            let previewUrl: String?
+        }
+        let results: [Track]
+    }
+
+    private static func fetchPreviewURL(for song: Song) async throws -> URL? {
+        // 依次查港/台/大陆/美区曲库，任一区严格匹配到就用
+        for country in ["HK", "TW", "CN", "US"] {
+            if let url = try await search(song: song, country: country) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    private static func search(song: Song, country: String) async throws -> URL? {
+        var comps = URLComponents(string: "https://itunes.apple.com/search")!
+        comps.queryItems = [
+            URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)"),
+            URLQueryItem(name: "media", value: "music"),
+            URLQueryItem(name: "entity", value: "song"),
+            URLQueryItem(name: "limit", value: "25"),
+            URLQueryItem(name: "country", value: country),
+        ]
+        guard let url = comps.url else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 12
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
+        let aliases = (artistAliases[song.singer] ?? [song.singer.name]).map(normalize)
+        let wantTitle = normalize(song.title)
+        // 优先：歌手全对 + 歌名全对；其次歌手包含别名 + 歌名全对。歌名不对一律不用。
+        var fallback: URL?
+        for track in decoded.results {
+            guard let preview = track.previewUrl, let previewURL = URL(string: preview),
+                  let artist = track.artistName, let title = track.trackName else { continue }
+            guard normalize(title) == wantTitle else { continue }
+            let artistNorm = normalize(artist)
+            if aliases.contains(artistNorm) { return previewURL }
+            if fallback == nil, aliases.contains(where: { artistNorm.contains($0) }) {
+                fallback = previewURL
+            }
+        }
+        return fallback
+    }
+
+    /// 繁→简、去括号后缀（Live/电影版等）、去标点空格、小写
+    private static func normalize(_ raw: String) -> String {
+        var s = raw
+        if let converted = s.applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) {
+            s = converted
+        }
+        for sep in ["(", "（", "[", "【"] {
+            if let range = s.range(of: sep) { s = String(s[..<range.lowerBound]) }
+        }
+        let stripped = s.unicodeScalars.filter {
+            CharacterSet.alphanumerics.contains($0)
+        }
+        return String(String.UnicodeScalarView(stripped)).lowercased()
+    }
+}
+
+/// 圆形播放键：点歌播放 / 暂停，加载中转圈
+struct PlayButton: View {
+    @EnvironmentObject var player: PreviewPlayer
+    let song: Song
+    var size: CGFloat = 44
+    var body: some View {
+        let isCurrent = player.isCurrent(song)
+        Button {
+            player.toggle(song)
+        } label: {
+            ZStack {
+                Circle().fill(isCurrent ? Theme.ink : Theme.orange)
+                if isCurrent, player.isLoading {
+                    ProgressView().tint(.white).scaleEffect(0.85)
+                } else {
+                    Image(systemName: (isCurrent && player.isPlaying) ? "pause.fill" : "play.fill")
+                        .font(.system(size: size * 0.42, weight: .black))
+                        .foregroundStyle(.white)
+                        .offset(x: (isCurrent && player.isPlaying) ? 0 : size * 0.04)
+                }
+            }
+            .frame(width: size, height: size)
+            .shadow(color: Theme.orange.opacity(0.35), radius: 6, y: 3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isCurrent && player.isPlaying ? "暂停《\(song.title)》" : "播放《\(song.title)》30秒试听")
+    }
+}
+
+/// 底部迷你播放条：歌名、进度、暂停/关闭；明确标注 30 秒试听
+struct MiniPlayerBar: View {
+    @EnvironmentObject var player: PreviewPlayer
+    var body: some View {
+        if player.currentSongID != nil {
+            VStack(spacing: 8) {
+                HStack(spacing: 12) {
+                    Button {
+                        if player.isPlaying { player.pause() } else { player.resume() }
+                    } label: {
+                        ZStack {
+                            Circle().fill(Theme.orange)
+                            if player.isLoading {
+                                ProgressView().tint(.white).scaleEffect(0.8)
+                            } else {
+                                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 16, weight: .black))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(.plain)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("《\(player.currentTitle)》· \(player.currentSinger)")
+                            .font(.system(size: 15, weight: .black, design: .rounded))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Text(player.isLoading ? "正在找官方试听…" : "官方 30 秒试听 · \(timeText(player.elapsed)) / \(timeText(player.duration))")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    Spacer()
+                    Button { player.stop() } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 24))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("停止播放")
+                }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.line)
+                        Capsule().fill(Theme.orange)
+                            .frame(width: max(4, geo.size.width * player.progress))
+                    }
+                }
+                .frame(height: 4)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.line, lineWidth: 1))
+            .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 6)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    private func timeText(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
