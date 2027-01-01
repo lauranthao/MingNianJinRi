@@ -221,7 +221,7 @@ struct SettingsView: View {
                             Text("生日 · 纪念日")
                                 .font(.system(size: 18, weight: .black, design: .rounded))
                                 .foregroundStyle(Theme.ink)
-                            Text("记下重要的日子，那天打开 App，会有一句专属歌词。只存在本机。")
+                            Text("记下重要的日子，那天打开 App，会有一句专属歌词。只存在本机。桌面和锁屏还能加「生日 · 纪念日」小组件看倒计时，添加后长按小组件编辑，填同样的名字和日期。")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.muted)
                             ForEach(specialDays.days) { special in

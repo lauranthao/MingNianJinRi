@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 外观（深色模式）
 
@@ -69,18 +70,9 @@ final class SpecialDaysStore: ObservableObject {
         days.filter { $0.matches(month: month, day: day) }
     }
 
-    /// 专属歌词：生日优先挑带「生日」标签的歌，纪念日挑「时间 / 回忆 / 朋友」；
-    /// 同一天同一歌手稳定不变，换歌手换一首。
+    /// 专属歌词与小组件共用 Shared 里的同一套挑选逻辑
     static func lyric(for special: SpecialDay, info: DayInfo, singer: Singer) -> (song: Song, segment: String) {
-        let songs = SongData.songs(for: singer)
-        let wantedTags = special.kind == "生日" ? ["生日"] : ["时间", "回忆", "朋友"]
-        let pool = songs.filter { song in wantedTags.contains { song.tags.contains($0) } }
-        let candidates = pool.isEmpty ? songs : pool
-        let singerOffset = (Singer.allCases.firstIndex(of: singer) ?? 0) * 104729
-        let seed = info.year * 372 + info.month * 31 + info.day + singerOffset
-            + special.name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-        let song = candidates[abs(seed) % candidates.count]
-        return (song, LyricPicker.segment(of: song, info: info))
+        SpecialDayCore.lyric(name: special.name, kind: special.kind, info: info, singer: singer)
     }
 }
 
@@ -137,30 +129,21 @@ struct SpecialDayBanner: View {
 /// 找不到就打开 Apple Music 搜索页（美区），不拿别的歌冒充。
 struct AppleMusicButton: View {
     @EnvironmentObject var player: PreviewPlayer
-    @Environment(\.openURL) private var openURL
     let song: Song
     var compact = false
-    @State private var opening = false
+    /// 提前查好的曲目直达链接，点按时同步打开，不等网络
+    @State private var resolvedURL: URL?
 
     var body: some View {
         Button {
-            guard !opening else { return }
-            opening = true
-            Task {
-                let url = await player.appleMusicURL(for: song)
-                opening = false
-                openURL(url)
-            }
+            openAppleMusic()
         } label: {
             HStack(spacing: 7) {
-                if opening {
-                    ProgressView().tint(compact ? .white : Theme.orange).scaleEffect(0.8)
-                } else {
-                    Image(systemName: "music.note")
-                        .font(.system(size: compact ? 13 : 15, weight: .black))
-                }
-                Text(opening ? "打开中…" : "Apple Music 听完整版")
+                Image(systemName: "music.note")
+                    .font(.system(size: compact ? 13 : 15, weight: .black))
+                Text("Apple Music 听完整版")
                     .font(.system(size: compact ? 13 : 15, weight: .bold))
+                    .lineLimit(1)
             }
             .foregroundStyle(compact ? .white : Theme.orange)
             .padding(.horizontal, compact ? 12 : 16)
@@ -168,9 +151,23 @@ struct AppleMusicButton: View {
             .background(compact ? Color.white.opacity(0.22) : Theme.card)
             .clipShape(Capsule())
             .overlay(Capsule().stroke(compact ? Color.white.opacity(0.5) : Theme.orange.opacity(0.55), lineWidth: 1))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(opening)
         .accessibilityLabel("在 Apple Music 听《\(song.title)》完整版")
+        .task(id: song.id) {
+            resolvedURL = await player.appleMusicURL(for: song)
+        }
+    }
+
+    /// 点按立刻跳：有直达链接用直达，没有就先打开 Apple Music 搜索页，
+    /// 绝不等网络查完才跳（旧版查不到 / 网络慢时点了像没反应）。
+    /// music:// 直达音乐 App，失败再退 https 通用链接。
+    private func openAppleMusic() {
+        let target = resolvedURL ?? PreviewPlayer.appleMusicSearchURL(for: song)
+        UIApplication.shared.open(target, options: [:]) { success in
+            guard !success else { return }
+            UIApplication.shared.open(PreviewPlayer.appleMusicWebSearchURL(for: song), options: [:], completionHandler: nil)
+        }
     }
 }

@@ -203,3 +203,42 @@ enum LyricPicker {
         return song.segments[abs(seed) % song.segments.count]
     }
 }
+
+// MARK: - 生日 / 纪念日专属歌词与倒计时（App 与小组件共用同一套）
+
+enum SpecialDayCore {
+    /// 专属歌词：生日优先挑带「生日」标签的歌，纪念日挑「时间 / 回忆 / 朋友」；
+    /// 同一天同一歌手稳定不变，换歌手换一首。
+    static func lyric(name: String, kind: String, info: DayInfo, singer: Singer) -> (song: Song, segment: String) {
+        let songs = SongData.songs(for: singer)
+        let wantedTags = kind == "生日" ? ["生日"] : ["时间", "回忆", "朋友"]
+        let pool = songs.filter { song in wantedTags.contains { song.tags.contains($0) } }
+        let candidates = pool.isEmpty ? songs : pool
+        let singerOffset = (Singer.allCases.firstIndex(of: singer) ?? 0) * 104729
+        let seed = info.year * 372 + info.month * 31 + info.day + singerOffset
+            + name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        let song = candidates[Int(seed.magnitude) % candidates.count]
+        return (song, LyricPicker.segment(of: song, info: info))
+    }
+
+    /// 下一次到来的日期与剩余天数（今天就是这一天时为 0）。
+    /// 月 / 日自动夹到合法范围，2 月 29 日在平年落在 2 月 28 日。
+    static func nextOccurrence(month: Int, day: Int, from date: Date) -> (date: Date, daysLeft: Int) {
+        let cal = CalendarEngine.gregorian
+        let m = min(12, max(1, month))
+        let today = cal.startOfDay(for: date)
+        for yearOffset in 0...1 {
+            let year = cal.component(.year, from: today) + yearOffset
+            guard let first = cal.date(from: DateComponents(year: year, month: m, day: 1)),
+                  let range = cal.range(of: .day, in: .month, for: first) else { continue }
+            let d = min(range.count, max(1, day))
+            guard let target = cal.date(from: DateComponents(year: year, month: m, day: d)) else { continue }
+            let start = cal.startOfDay(for: target)
+            if start >= today {
+                let left = cal.dateComponents([.day], from: today, to: start).day ?? 0
+                return (start, left)
+            }
+        }
+        return (today, 0)
+    }
+}

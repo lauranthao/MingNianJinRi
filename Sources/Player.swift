@@ -169,16 +169,36 @@ final class PreviewPlayer: ObservableObject {
 
     /// Apple Music 完整版链接：美区优先严格匹配曲目直达；
     /// 找不到精确曲目就打开美区搜索页，不冒充。
+    /// 链接换成 music:// 直达音乐 App（https 通用链接在部分
+    /// 地区 / 账号下只会开网页甚至没反应）。
     func appleMusicURL(for song: Song) async -> URL {
         for country in ["US", "HK", "TW", "CN"] {
             if let found = try? await Self.search(song: song, country: country),
                let link = found.trackView {
-                return link
+                return Self.musicSchemeURL(from: link)
             }
         }
+        return Self.appleMusicSearchURL(for: song)
+    }
+
+    /// Apple Music 搜索页（music:// 直达音乐 App），点按立刻能跳
+    static func appleMusicSearchURL(for song: Song) -> URL {
+        var comps = URLComponents(string: "music://music.apple.com/us/search")!
+        comps.queryItems = [URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)")]
+        return comps.url ?? URL(string: "music://music.apple.com/us")!
+    }
+
+    /// https 搜索页兜底（music:// 打不开时用）
+    static func appleMusicWebSearchURL(for song: Song) -> URL {
         var comps = URLComponents(string: "https://music.apple.com/us/search")!
         comps.queryItems = [URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)")]
         return comps.url ?? URL(string: "https://music.apple.com/us")!
+    }
+
+    private static func musicSchemeURL(from url: URL) -> URL {
+        guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        comps.scheme = "music"
+        return comps.url ?? url
     }
 
     private static func search(song: Song, country: String) async throws -> (preview: URL?, trackView: URL?)? {
