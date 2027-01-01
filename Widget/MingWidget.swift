@@ -73,6 +73,61 @@ struct MingWidgetView: View {
             + (entry.info.occasionText.map { " · \($0)" } ?? "")
     }
 
+    // 小组件固定默认陈奕迅（build24 恢复原样，不跟随设置歌手）
+    private var englishName: String { "EASON CHAN" }
+
+    // 右侧歌手肖像（照真实写真重画的墨线图）
+    private func portrait(height: CGFloat) -> some View {
+        Image("cover-eason-a")
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityHidden(true)
+    }
+
+    // 日期头：左大日期数字 + 月 星期 节气(橙) / 农历
+    private func dateHeader(daySize: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text("\(entry.info.day)")
+                .font(.system(size: daySize, weight: .black, design: .rounded))
+                .foregroundStyle(WidgetStyle.ink)
+                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text("\(entry.info.month) 月")
+                    Text(entry.info.weekdayName)
+                    if let occasion = entry.info.occasionText {
+                        Text(occasion).foregroundStyle(WidgetStyle.orange)
+                    }
+                }
+                .font(.system(size: daySize * 0.34, weight: .bold))
+                .foregroundStyle(WidgetStyle.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Text("农历\(entry.info.lunarText)")
+                    .font(.system(size: daySize * 0.3, weight: .medium))
+                    .foregroundStyle(WidgetStyle.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .padding(.top, daySize * 0.14)
+        }
+    }
+
+    // 底部出处：橙色声波 + 歌手 · 歌名
+    private func credit(size: CGFloat) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "waveform")
+                .font(.system(size: size, weight: .black))
+                .foregroundStyle(WidgetStyle.orange)
+            Text("陈奕迅 · \(entry.songTitle)")
+                .font(.system(size: size, weight: .bold))
+                .foregroundStyle(WidgetStyle.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
     var body: some View {
         Group {
             switch family {
@@ -93,88 +148,52 @@ struct MingWidgetView: View {
     // MARK: 桌面小
     private var small: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text("\(entry.info.month).\(entry.info.day)")
-                    .font(.system(size: 25, weight: .black, design: .rounded))
-                    .foregroundStyle(WidgetStyle.ink)
-                Text(entry.info.weekdayName)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(WidgetStyle.orange)
-                Spacer(minLength: 0)
-                Image(systemName: "music.note")
-                    .font(.system(size: 12, weight: .black))
-                    .foregroundStyle(WidgetStyle.orange)
-            }
-            Text(lunarLine)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(WidgetStyle.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            dateHeader(daySize: 34)
             Spacer(minLength: 2)
-            Text("「\(entry.segment)」")
-                .font(.system(size: 16, weight: .black, design: .rounded))
+            Text(entry.segment)
+                .font(.system(size: 17, weight: .black, design: .rounded))
                 .foregroundStyle(WidgetStyle.ink)
-                .lineLimit(4)
+                .lineLimit(3)
                 .minimumScaleFactor(0.72)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("《\(entry.songTitle)》· 陈奕迅")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(WidgetStyle.orange)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            credit(size: 11)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .overlay(alignment: .bottomTrailing) {
+            portrait(height: 62).opacity(0.9).padding(.trailing, 6)
+        }
         .containerBackground(WidgetStyle.paperGradient, for: .widget)
     }
 
-    // MARK: 桌面中
+    // MARK: 桌面中（照参考版式：左大日期+歌词，右歌手肖像）
     private var medium: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("\(entry.info.month).\(entry.info.day)")
-                    .font(.system(size: 34, weight: .black, design: .rounded))
-                    .foregroundStyle(WidgetStyle.ink)
-                Text(entry.info.weekdayName)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(WidgetStyle.orange)
-                Text(lunarLine)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(WidgetStyle.muted)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Text("明年今日")
-                    .font(.system(size: 11, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(WidgetStyle.orange)
-                    .rotationEffect(.degrees(-3))
-                    .padding(.leading, 2)
-            }
-            .frame(width: 104, alignment: .leading)
-
-            Rectangle().fill(WidgetStyle.line).frame(width: 1)
-                .padding(.vertical, 2)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Spacer(minLength: 0)
-                Text("「\(entry.segment)」")
+        HStack(alignment: .top, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
+                dateHeader(daySize: 46)
+                Spacer(minLength: 2)
+                Text(entry.segment)
                     .font(.system(size: 21, weight: .black, design: .rounded))
                     .foregroundStyle(WidgetStyle.ink)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.72)
-                Text("《\(entry.songTitle)》· 陈奕迅 · \(entry.reason)")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(WidgetStyle.orange)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                credit(size: 12.5)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(englishName)
+                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .foregroundStyle(WidgetStyle.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                portrait(height: 104)
+            }
+            .frame(width: 96, alignment: .trailing)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .containerBackground(WidgetStyle.paperGradient, for: .widget)
     }
@@ -182,39 +201,25 @@ struct MingWidgetView: View {
     // MARK: 桌面大
     private var large: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(entry.info.month).\(entry.info.day)")
-                    .font(.system(size: 44, weight: .black, design: .rounded))
-                    .foregroundStyle(WidgetStyle.ink)
-                Text(entry.info.weekdayName)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(WidgetStyle.orange)
-                Spacer()
-                Text("明年今日")
-                    .font(.system(size: 12, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(WidgetStyle.orange)
-                    .rotationEffect(.degrees(-3))
-                    .padding(.trailing, 2)
+            HStack(alignment: .top, spacing: 6) {
+                dateHeader(daySize: 58)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(englishName)
+                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .foregroundStyle(WidgetStyle.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    portrait(height: 128)
+                }
             }
-            Text(lunarLine)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(WidgetStyle.muted)
-                .lineLimit(1)
-            Rectangle().fill(WidgetStyle.line).frame(height: 1)
             Spacer(minLength: 0)
-            Text("「\(entry.segment)」")
+            Text(entry.segment)
                 .font(.system(size: 30, weight: .black, design: .rounded))
                 .foregroundStyle(WidgetStyle.ink)
                 .lineLimit(5)
                 .minimumScaleFactor(0.7)
-            Text("《\(entry.songTitle)》· 陈奕迅 · \(entry.reason)")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(WidgetStyle.orange)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+            credit(size: 14)
             Text("每天一句歌词，陪你过日子")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(WidgetStyle.muted)
