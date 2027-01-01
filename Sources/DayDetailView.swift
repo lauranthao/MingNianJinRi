@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct DayDetailView: View {
+    @EnvironmentObject var favorites: FavoritesStore
+    @EnvironmentObject var player: PreviewPlayer
     let info: DayInfo
     var singer: Singer = .eason
     @Environment(\.dismiss) var dismiss
@@ -12,7 +14,7 @@ struct DayDetailView: View {
     var body: some View {
         let pick = LyricPicker.pick(for: info, singer: singer)
         let segments = pick.song.segments
-        let shown = segments[segmentIndex % segments.count]
+        let shown = segments.isEmpty ? pick.song.title : segments[abs(segmentIndex) % segments.count]
         ZStack {
             PaperBackground()
             ScrollView {
@@ -126,6 +128,8 @@ struct DayDetailView: View {
         }
         .sheet(isPresented: $showSongDetail) {
             SongDetailView(song: pick.song)
+                .environmentObject(favorites)
+                .environmentObject(player)
         }
         .onAppear {
             segmentIndex = pick.song.segments.firstIndex(of: pick.segment) ?? 0

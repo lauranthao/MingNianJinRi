@@ -16,11 +16,13 @@ struct MingNianJinRiApp: App {
                     .tabItem { Label("收藏", systemImage: "heart") }
             }
             .tint(Color(red: 0.94, green: 0.45, blue: 0.12))
-            .environmentObject(favorites)
-            .environmentObject(singerStore)
-            .environmentObject(player)
+            // 注意顺序：overlay 内容不是 TabView 的子孙，写在 overlay 之前的
+            // environmentObject 传不进 overlay，MiniPlayerBar 取不到 player
+            // 会在启动时直接崩（build4/build5 进不去的根子）。注入必须在
+            // overlay 之后（最外层），overlay 内再显式注入一份双保险。
             .overlay(alignment: .bottom) {
                 MiniPlayerBar()
+                    .environmentObject(player)
                     .padding(.bottom, 54)
                     .animation(.spring(response: 0.45, dampingFraction: 0.85), value: player.currentSongID)
             }
@@ -32,6 +34,9 @@ struct MingNianJinRiApp: App {
             } message: {
                 Text(player.notice ?? "")
             }
+            .environmentObject(favorites)
+            .environmentObject(singerStore)
+            .environmentObject(player)
         }
     }
 }

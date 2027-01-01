@@ -2,6 +2,8 @@ import SwiftUI
 
 struct HomeView: View {
     @EnvironmentObject var singerStore: SingerStore
+    @EnvironmentObject var favorites: FavoritesStore
+    @EnvironmentObject var player: PreviewPlayer
     @State private var displayYear: Int
     @State private var displayMonth: Int
     @State private var selected: DayInfo?
@@ -38,6 +40,9 @@ struct HomeView: View {
             .navigationBarHidden(true)
             .sheet(item: $selected) { info in
                 DayDetailView(info: info, singer: singerStore.singer)
+                    .environmentObject(favorites)
+                    .environmentObject(singerStore)
+                    .environmentObject(player)
             }
             .onAppear {
                 let pick = LyricPicker.pick(for: todayInfo, singer: singerStore.singer)

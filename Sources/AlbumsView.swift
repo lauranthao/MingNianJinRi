@@ -2,6 +2,8 @@ import SwiftUI
 
 struct AlbumsView: View {
     @EnvironmentObject var singerStore: SingerStore
+    @EnvironmentObject var favorites: FavoritesStore
+    @EnvironmentObject var player: PreviewPlayer
     @State private var selectedSong: Song?
     @State private var query = ""
 
@@ -80,6 +82,8 @@ struct AlbumsView: View {
             .navigationBarHidden(true)
             .sheet(item: $selectedSong) { song in
                 SongDetailView(song: song)
+                .environmentObject(favorites)
+                .environmentObject(player)
             }
         }
     }
@@ -161,6 +165,8 @@ struct AlbumsView: View {
 }
 
 struct AlbumDetailView: View {
+    @EnvironmentObject var favorites: FavoritesStore
+    @EnvironmentObject var player: PreviewPlayer
     let albumName: String
     let year: Int
     let songs: [Song]
@@ -217,6 +223,8 @@ struct AlbumDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedSong) { song in
             SongDetailView(song: song)
+            .environmentObject(favorites)
+            .environmentObject(player)
         }
     }
 }
@@ -224,6 +232,7 @@ struct AlbumDetailView: View {
 struct FavoritesView: View {
     @EnvironmentObject var favorites: FavoritesStore
     @EnvironmentObject var singerStore: SingerStore
+    @EnvironmentObject var player: PreviewPlayer
     @State private var selectedSong: Song?
     @State private var query = ""
 
@@ -320,6 +329,8 @@ struct FavoritesView: View {
             .navigationBarHidden(true)
             .sheet(item: $selectedSong) { song in
                 SongDetailView(song: song)
+                .environmentObject(favorites)
+                .environmentObject(player)
             }
         }
     }
