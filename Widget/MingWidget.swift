@@ -317,6 +317,10 @@ struct MingWidget: Widget {
 
 struct SingerStaticWidget: Widget {
     let singer: Singer
+    // Widget 协议要求 init()；无参时默认陈奕迅，
+    // Bundle 里十个实例走 init(singer:) 各写死一位歌手。
+    init() { self.singer = .eason }
+    init(singer: Singer) { self.singer = singer }
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MingNianJinRiSinger-\(singer.rawValue)",
                             provider: MingProvider(fixedSinger: singer)) { entry in
