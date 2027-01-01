@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 // MARK: - 外观（深色模式）
 
@@ -81,12 +82,25 @@ final class SpecialDaysStore: ObservableObject {
         } else {
             days = []
         }
+        // 旧版本只存本机：启动时同步一份到共享容器，
+        // 小组件不用等下一次增删改就能读到已有纪念日。
+        syncToWidget()
     }
 
     private func save() {
         if let data = try? JSONEncoder().encode(days) {
             UserDefaults.standard.set(data, forKey: "specialDays")
         }
+        syncToWidget()
+    }
+
+    /// 写共享容器并立刻刷新纪念日小组件（桌面 + 锁屏同 kind）。
+    private func syncToWidget() {
+        SharedSpecialDays.save(days.map {
+            SharedSpecialDays.Record(name: $0.name, kind: $0.kind,
+                                    month: $0.month, day: $0.day, year: $0.year)
+        })
+        WidgetCenter.shared.reloadTimelines(ofKind: "MingNianJinRiSpecialWidget")
     }
 
     /// 按倒计时从近到远排（今天的排最前）

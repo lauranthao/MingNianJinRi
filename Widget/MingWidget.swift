@@ -382,7 +382,7 @@ enum SpecialKindOption: String, AppEnum {
 
 struct SpecialDayIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "生日 · 纪念日"
-    static var description = IntentDescription("填名字和日期，小组件显示倒计时和那天的专属歌词。")
+    static var description = IntentDescription("自动显示 App 里最近的生日或纪念日；长按编辑填名字和日期可指定某一个。")
 
     @Parameter(title: "名字", default: "")
     var name: String
@@ -442,33 +442,42 @@ struct SpecialProvider: AppIntentTimelineProvider {
         return Timeline(entries: entries, policy: .after(next))
     }
     private func entry(for date: Date, configuration: SpecialDayIntent) -> SpecialEntry {
-        let normalized = SpecialDayCore.normalized(month: configuration.month, day: configuration.day)
+        // 长按手填了名字就用手填的；没填则自动读 App 里最近的一个
+        // 生日 / 纪念日（App 增删改与启动时写进共享容器）。
+        // 注意：不要改 SpecialDayIntent 的参数形状，旧小组件会空白。
+        let manualName = configuration.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shared = manualName.isEmpty ? SharedSpecialDays.nearest(from: date) : nil
+        let name = shared?.name ?? manualName
+        let kind: SpecialKindOption = shared.map { $0.kind == "生日" ? .birthday : .anniversary }
+            ?? configuration.kind
+        let year = shared.map { $0.year ?? 0 } ?? configuration.year
+        let normalized = SpecialDayCore.normalized(month: shared?.month ?? configuration.month,
+                                                   day: shared?.day ?? configuration.day)
         let month = normalized.month
         let day = normalized.day
         let next = SpecialDayCore.nextOccurrence(month: month, day: day, from: date)
         let targetInfo = CalendarEngine.info(for: next.date)
-        let name = configuration.name.trimmingCharacters(in: .whitespaces)
         // 专属歌词同样跟随 App 设置里选择的歌手
         let singer = SharedSingerSelection.load()
         let pick = SpecialDayCore.lyric(name: name.isEmpty ? "我们" : name,
-                                        kind: configuration.kind.label,
+                                        kind: kind.label,
                                         info: targetInfo, singer: singer)
         let cal = CalendarEngine.gregorian
         var ordinal: String? = nil
         var elapsed: Int? = nil
-        if configuration.year > 0 {
-            let n = cal.component(.year, from: next.date) - configuration.year
+        if year > 0 {
+            let n = cal.component(.year, from: next.date) - year
             if n > 0 {
-                ordinal = configuration.kind == .birthday ? "\(n) 岁生日" : "第 \(n) 年"
+                ordinal = kind == .birthday ? "\(n) 岁生日" : "第 \(n) 年"
             }
-            if configuration.kind == .anniversary,
-               let start = cal.date(from: DateComponents(year: configuration.year, month: month, day: day)) {
+            if kind == .anniversary,
+               let start = cal.date(from: DateComponents(year: year, month: month, day: day)) {
                 let passed = cal.dateComponents([.day], from: cal.startOfDay(for: start),
                                                 to: cal.startOfDay(for: date)).day ?? -1
                 if passed >= 0 { elapsed = passed + 1 }
             }
         }
-        return SpecialEntry(date: date, name: name, kind: configuration.kind,
+        return SpecialEntry(date: date, name: name, kind: kind,
                             month: month, day: day, daysLeft: next.daysLeft,
                             weekday: targetInfo.weekdayName,
                             ordinalText: ordinal, elapsedDays: elapsed,
@@ -499,7 +508,7 @@ struct SpecialWidgetView: View {
         .widgetURL(URL(string: "mingnianjinri://special"))
         .accessibilityLabel(entry.isConfigured
                             ? "\(entry.title)，\(entry.countdownText)，专属歌词\(entry.segment)"
-                            : "纪念日小组件未设置，长按编辑填名字和日期")
+                            : "纪念日小组件未设置，先在 App 添加或长按编辑填名字和日期")
     }
 
     private var guide: some View {
@@ -510,7 +519,7 @@ struct SpecialWidgetView: View {
             Text("生日 · 纪念日")
                 .font(.system(size: 16, weight: .black, design: .rounded))
                 .foregroundStyle(WidgetStyle.ink)
-            Text("长按小组件 → 编辑\n填名字和日期")
+            Text("先在 App 纪念日页添加\n或长按编辑填名字和日期")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(WidgetStyle.muted)
         }
@@ -752,7 +761,7 @@ struct SpecialWidgetView: View {
                     .font(.system(size: 12.5, weight: .black, design: .rounded))
                     .lineLimit(1)
             }
-            Text(entry.isConfigured ? "「\(entry.segment)」" : "长按编辑填名字和日期")
+            Text(entry.isConfigured ? "「\(entry.segment)」" : "先在 App 添加纪念日")
                 .font(.system(size: 14.5, weight: .black, design: .rounded))
                 .lineLimit(2)
                 .minimumScaleFactor(0.78)
@@ -777,7 +786,7 @@ struct SpecialDayWidget: Widget {
             SpecialWidgetView(entry: entry)
         }
         .configurationDisplayName("生日 · 纪念日")
-        .description("倒计时加专属歌词。添加后长按小组件，编辑填名字、类型和日期，年份填了显示第几年。")
+        .description("倒计时加专属歌词。自动显示 App 里最近的生日或纪念日；长按编辑填名字和日期可指定某一个。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
