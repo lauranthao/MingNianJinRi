@@ -5,6 +5,8 @@ struct MingNianJinRiApp: App {
     @StateObject private var favorites = FavoritesStore()
     @StateObject private var singerStore = SingerStore()
     @StateObject private var player = PreviewPlayer()
+    @StateObject private var updater = UpdateChecker()
+    @Environment(\.openURL) private var openURL
     var body: some Scene {
         WindowGroup {
             TabView {
@@ -14,6 +16,8 @@ struct MingNianJinRiApp: App {
                     .tabItem { Label("画册", systemImage: "square.grid.2x2") }
                 FavoritesView()
                     .tabItem { Label("收藏", systemImage: "heart") }
+                SettingsView()
+                    .tabItem { Label("设置", systemImage: "gearshape") }
             }
             .tint(Color(red: 0.94, green: 0.45, blue: 0.12))
             // 注意顺序：overlay 内容不是 TabView 的子孙，写在 overlay 之前的
@@ -34,9 +38,19 @@ struct MingNianJinRiApp: App {
             } message: {
                 Text(player.notice ?? "")
             }
+            .alert(item: $updater.available) { update in
+                Alert(
+                    title: Text("发现新版本 \(update.tag)"),
+                    message: Text(update.notes.isEmpty ? "有新版本可以更新。" : update.notes),
+                    primaryButton: .default(Text("去下载")) { openURL(update.downloadURL) },
+                    secondaryButton: .cancel(Text("稍后")) { updater.skipCurrent() }
+                )
+            }
+            .task { await updater.checkOnLaunch() }
             .environmentObject(favorites)
             .environmentObject(singerStore)
             .environmentObject(player)
+            .environmentObject(updater)
         }
     }
 }
