@@ -136,7 +136,7 @@ open MingNianJinRi.xcodeproj
 打包未签名 IPA：
 
 ```bash
-bash scripts/build_ipa.sh 17
+bash scripts/build_ipa.sh 18
 ```
 
 小组件有两个：每日歌词（桌面小 / 中 / 大、锁屏三种样式）
@@ -144,8 +144,8 @@ bash scripts/build_ipa.sh 17
 两个小组件的歌手都跟随设置里的选择，切换歌手后随之更换，
 每天零点自动换一句。自签时须连小组件扩展一起签并保留
 App Group（group.com.haostudio.mingnianjinri），
-只签主 App 时小组件不会出现；共享容器被剥掉时，
-长按小组件编辑可直接指定歌手。
+只签主 App 时小组件不会出现；共享容器被剥掉时
+小组件读不到选择，默认显示陈奕迅。
 
 ## 开源许可
 

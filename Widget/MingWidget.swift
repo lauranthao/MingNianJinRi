@@ -29,41 +29,6 @@ private func shortSegment(_ segment: String, max: Int) -> String {
     segment.count <= max ? segment : String(segment.prefix(max)) + "…"
 }
 
-// MARK: - 歌手选项
-
-/// 小组件歌手：默认跟随 App 设置里的选择（App Group 共享容器）。
-/// 自签时共享容器被剥掉的话，长按小组件编辑可直接指定歌手兜底。
-enum SingerOption: String, AppEnum {
-    case follow, eason, jacky, ronald, leslie, gareth, joker, jason, dean, ronghao, eric
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "歌手"
-    static var caseDisplayRepresentations: [SingerOption: DisplayRepresentation] = [
-        .follow: "跟随 App 设置",
-        .eason: "陈奕迅",
-        .jacky: "张学友",
-        .ronald: "郑中基",
-        .leslie: "张国荣",
-        .gareth: "汤令山",
-        .joker: "薛之谦",
-        .jason: "张杰",
-        .dean: "丁世光",
-        .ronghao: "李荣浩",
-        .eric: "周兴哲",
-    ]
-    var singer: Singer {
-        Singer(rawValue: rawValue) ?? SharedSingerSelection.load()
-    }
-}
-
-struct MingIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "明年今日"
-    static var description = IntentDescription("歌手默认跟随 App 设置里的选择，也可长按编辑直接指定。")
-
-    @Parameter(title: "歌手", default: .follow)
-    var singer: SingerOption
-
-    init() {}
-}
-
 // MARK: - 每日歌词小组件
 
 struct MingEntry: TimelineEntry {
@@ -75,29 +40,29 @@ struct MingEntry: TimelineEntry {
     let reason: String
 }
 
-struct MingProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> MingEntry {
-        entry(for: Date(), singer: SharedSingerSelection.load())
+struct MingProvider: TimelineProvider {
+    func placeholder(in context: Context) -> MingEntry { entry(for: Date()) }
+    func getSnapshot(in context: Context, completion: @escaping (MingEntry) -> Void) {
+        completion(entry(for: Date()))
     }
-    func snapshot(for configuration: MingIntent, in context: Context) async -> MingEntry {
-        entry(for: Date(), singer: configuration.singer.singer)
-    }
-    func timeline(for configuration: MingIntent, in context: Context) async -> Timeline<MingEntry> {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<MingEntry>) -> Void) {
         let cal = CalendarEngine.gregorian
         let now = Date()
-        let singer = configuration.singer.singer
-        var entries: [MingEntry] = [entry(for: now, singer: singer)]
+        var entries: [MingEntry] = [entry(for: now)]
         for offset in 1...7 {
             if let day = cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: now)) {
-                entries.append(entry(for: day, singer: singer))
+                entries.append(entry(for: day))
             }
         }
         let next = cal.date(byAdding: .day, value: 8, to: cal.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
-        return Timeline(entries: entries, policy: .after(next))
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
-    private func entry(for date: Date, singer: Singer) -> MingEntry {
+    private func entry(for date: Date) -> MingEntry {
         let info = CalendarEngine.info(for: date)
-        // 跟随 App 设置里选择的歌手（App Group 共享容器）
+        // 跟随 App 设置里选择的歌手（App Group 共享容器，读不到默认陈奕迅）。
+        // 注意：保持 StaticConfiguration，不要改成 AppIntentConfiguration——
+        // 已放桌面的旧小组件无法迁移配置类型，改了会直接空白（build17 教训）。
+        let singer = SharedSingerSelection.load()
         let pick = LyricPicker.pick(for: info, singer: singer)
         return MingEntry(date: date, info: info, singerName: singer.name, songTitle: pick.song.title, segment: pick.segment, reason: pick.reason)
     }
@@ -306,9 +271,7 @@ struct MingWidgetView: View {
 
 struct MingWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "MingNianJinRiWidget",
-                               intent: MingIntent.self,
-                               provider: MingProvider()) { entry in
+        StaticConfiguration(kind: "MingNianJinRiWidget", provider: MingProvider()) { entry in
             MingWidgetView(entry: entry)
         }
         .configurationDisplayName("明年今日")
@@ -347,9 +310,6 @@ struct SpecialDayIntent: WidgetConfigurationIntent {
     var day: Int
     @Parameter(title: "年份（0 为不记）", default: 0)
     var year: Int
-    @Parameter(title: "歌手", default: .follow)
-    var singer: SingerOption
-
     init() {}
 }
 
@@ -405,7 +365,7 @@ struct SpecialProvider: AppIntentTimelineProvider {
         let targetInfo = CalendarEngine.info(for: next.date)
         let name = configuration.name.trimmingCharacters(in: .whitespaces)
         // 专属歌词同样跟随 App 设置里选择的歌手
-        let singer = configuration.singer.singer
+        let singer = SharedSingerSelection.load()
         let pick = SpecialDayCore.lyric(name: name.isEmpty ? "我们" : name,
                                         kind: configuration.kind.label,
                                         info: targetInfo, singer: singer)
