@@ -32,6 +32,7 @@ struct AlbumsView: View {
 
     var body: some View {
         NavigationStack {
+            GeometryReader { geo in
             ZStack {
                 PaperBackground()
                 ScrollView {
@@ -51,11 +52,13 @@ struct AlbumsView: View {
                         .padding(.top, 12)
                         SingerSwitcher()
                         searchBar
+                            .frame(maxWidth: 720)
                         if !trimmedQuery.isEmpty {
                             searchResults
                         }
 
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 20) {
+                        // 封面列数随宽度自适应：手机 2 列，duo 展开 3 列，iPad 3-5 列
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: geo.size.width >= 700 ? 190 : 150, maximum: 260), spacing: 18)], spacing: 22) {
                             ForEach(matchedAlbums, id: \.name) { album in
                                 NavigationLink {
                                     AlbumDetailView(albumName: album.name, year: album.year, songs: album.songs)
@@ -75,9 +78,10 @@ struct AlbumsView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, geo.size.width >= 700 ? 28 : 20)
                     .padding(.bottom, 28)
                 }
+            }
             }
             .navigationBarHidden(true)
             .sheet(item: $selectedSong) { song in
@@ -126,6 +130,7 @@ struct AlbumsView: View {
                 Text("找到 \(matchedSongs.count) 首 · \(matchedAlbums.count) 张专辑")
                     .font(.system(size: 15, weight: .black, design: .rounded))
                     .foregroundStyle(Theme.orange)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 12)], spacing: 12) {
                 ForEach(matchedSongs.prefix(60)) { song in
                     HStack(spacing: 12) {
                         Button { selectedSong = song } label: {
@@ -154,6 +159,7 @@ struct AlbumsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1))
                 }
+                }
                 if matchedSongs.count > 60 {
                     Text("只显示前 60 首，关键词再具体一点。")
                         .font(.system(size: 12, weight: .medium))
@@ -172,52 +178,35 @@ struct AlbumDetailView: View {
     let songs: [Song]
     @State private var selectedSong: Song?
     var body: some View {
+        GeometryReader { geo in
         ZStack {
             PaperBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    DoodleCover(title: albumName, year: year, seedSalt: songs.first?.singer.rawValue ?? "", singerName: songs.first?.singer.name ?? "")
-                        .frame(maxWidth: 300)
-                        .frame(maxWidth: .infinity)
-                    Text(albumName)
-                        .font(.system(size: 32, weight: .black, design: .rounded))
-                        .foregroundStyle(Theme.ink)
-                    Text("\(year) · \(songs.first?.singer.name ?? "") · 涂鸦封面为原创绘制")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.muted)
-                    ForEach(songs) { song in
-                        HStack(spacing: 12) {
-                            Button { selectedSong = song } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("《\(song.title)》")
-                                        .font(.system(size: 19, weight: .black, design: .rounded))
-                                        .foregroundStyle(Theme.ink)
-                                    Text("「\(song.segments.first ?? "")」")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(Theme.muted)
-                                        .lineLimit(1)
-                                    Text("作词 \(song.lyricist)")
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(Theme.muted)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundStyle(Theme.muted)
-                            }
-                            }
-                            .buttonStyle(.plain)
-                            PlayButton(song: song, size: 42)
-                            HeartButton(songID: song.id)
+                // 大屏双栏：左封面与专辑信息，右歌单；窄屏上下排
+                if geo.size.width >= 820 {
+                    HStack(alignment: .top, spacing: 28) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            cover
+                            albumInfo
                         }
-                        .padding(16)
-                            .background(Theme.card)
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1))
+                        .frame(width: 320)
+                        songList
                     }
+                    .padding(28)
+                } else {
+                    VStack(alignment: .leading, spacing: 18) {
+                        cover
+                            .frame(maxWidth: 300)
+                            .frame(maxWidth: .infinity)
+                        albumInfo
+                        songList
+                    }
+                    .frame(maxWidth: geo.size.width >= 700 ? 720 : .infinity)
+                    .frame(maxWidth: .infinity)
+                    .padding(geo.size.width >= 700 ? 28 : 20)
                 }
-                .padding(20)
             }
+        }
         }
         .navigationTitle(albumName)
         .navigationBarTitleDisplayMode(.inline)
@@ -226,6 +215,57 @@ struct AlbumDetailView: View {
             .environmentObject(favorites)
             .environmentObject(player)
         }
+    }
+
+    private var cover: some View {
+        DoodleCover(title: albumName, year: year, seedSalt: songs.first?.singer.rawValue ?? "", singerName: songs.first?.singer.name ?? "")
+    }
+
+    private var albumInfo: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(albumName)
+                .font(.system(size: 32, weight: .black, design: .rounded))
+                .foregroundStyle(Theme.ink)
+            Text("\(year) · \(songs.first?.singer.name ?? "") · 涂鸦封面为原创绘制")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var songList: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(songs) { song in
+                HStack(spacing: 12) {
+                    Button { selectedSong = song } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("《\(song.title)》")
+                                .font(.system(size: 19, weight: .black, design: .rounded))
+                                .foregroundStyle(Theme.ink)
+                            Text("「\(song.segments.first ?? "")」")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                            Text("作词 \(song.lyricist)")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(Theme.muted)
+                    }
+                    }
+                    .buttonStyle(.plain)
+                    PlayButton(song: song, size: 42)
+                    HeartButton(songID: song.id)
+                }
+                .padding(16)
+                .background(Theme.card)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1))
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -261,6 +301,7 @@ struct FavoritesView: View {
 
     var body: some View {
         NavigationStack {
+            GeometryReader { geo in
             ZStack {
                 PaperBackground()
                 ScrollView {
@@ -290,6 +331,7 @@ struct FavoritesView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, 70)
                         } else {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 14)], spacing: 14) {
                             ForEach(favs) { song in
                                 HStack(spacing: 12) {
                                     Button { selectedSong = song } label: {
@@ -320,11 +362,13 @@ struct FavoritesView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 16))
                                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1))
                             }
+                            }
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, geo.size.width >= 700 ? 28 : 20)
                     .padding(.bottom, 28)
                 }
+            }
             }
             .navigationBarHidden(true)
             .sheet(item: $selectedSong) { song in

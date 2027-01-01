@@ -129,6 +129,8 @@ struct DayDetailView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
                 .padding(22)
             }
         }
@@ -148,13 +150,15 @@ struct SplitLyricView: View {
     let revealed: Bool
     var body: some View {
         let chars = Array(text)
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 6)
+        // 字格随容器宽度自适应：手机约 6 列，大屏格子更大不拉伸
+        let columns = [GridItem(.adaptive(minimum: 54, maximum: 76), spacing: 8)]
         LazyVGrid(columns: columns, spacing: 8) {
             ForEach(Array(chars.enumerated()), id: \.offset) { idx, ch in
                 Text(String(ch))
                     .font(.system(size: 26, weight: .black, design: .rounded))
                     .foregroundStyle(idx % 5 == 2 ? Theme.orange : Theme.ink)
-                    .frame(width: 46, height: 52)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
                     .background(Theme.card)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
@@ -240,6 +244,8 @@ struct SongDetailView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.muted)
                 }
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
                 .padding(22)
             }
         }

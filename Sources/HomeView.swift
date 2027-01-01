@@ -22,6 +22,7 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
+            GeometryReader { geo in
             ZStack {
                 PaperBackground()
                 ScrollView {
@@ -31,15 +32,34 @@ struct HomeView: View {
                         ForEach(specialDays.matching(month: todayInfo.month, day: todayInfo.day)) { special in
                             SpecialDayBanner(special: special, info: todayInfo, singer: singerStore.singer)
                         }
-                        todayCard
-                        monthHeader
-                        weekdayRow
-                        monthGrid
-                        footerNote
+                        // 大屏双栏：左今日歌词卡，右月历；
+                        // 中等宽度单栏居中限宽，手机原样。
+                        if geo.size.width >= 880 {
+                            HStack(alignment: .top, spacing: 24) {
+                                todayCard
+                                    .frame(maxWidth: .infinity)
+                                VStack(alignment: .leading, spacing: 14) {
+                                    monthHeader
+                                    weekdayRow
+                                    monthGrid(cellHeight: 68)
+                                    footerNote
+                                }
+                                .frame(width: geo.size.width * 0.44)
+                            }
+                        } else {
+                            todayCard
+                            monthHeader
+                            weekdayRow
+                            monthGrid(cellHeight: geo.size.width >= 700 ? 64 : 58)
+                            footerNote
+                        }
                     }
-                    .padding(.horizontal, 20)
+                    .frame(maxWidth: geo.size.width >= 880 ? .infinity : (geo.size.width >= 700 ? 720 : .infinity))
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, geo.size.width >= 700 ? 28 : 20)
                     .padding(.bottom, 28)
                 }
+            }
             }
             .navigationBarHidden(true)
             .sheet(item: $selected) { info in
@@ -210,7 +230,7 @@ struct HomeView: View {
         }
     }
 
-    private var monthGrid: some View {
+    private func monthGrid(cellHeight: CGFloat) -> some View {
         let days = CalendarEngine.daysInMonth(year: displayYear, month: displayMonth)
         let lead = CalendarEngine.firstWeekday(year: displayYear, month: displayMonth) - 1
         let cells: [DayInfo?] = Array(repeating: nil, count: lead) + days.map { Optional($0) }
@@ -219,11 +239,12 @@ struct HomeView: View {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
                 if let info = cell {
                     DayCell(info: info, isToday: isSameDay(info, todayInfo),
-                            isSpecial: !specialDays.matching(month: info.month, day: info.day).isEmpty) {
+                            isSpecial: !specialDays.matching(month: info.month, day: info.day).isEmpty,
+                            height: cellHeight) {
                         selected = info
                     }
                 } else {
-                    Color.clear.frame(height: 58)
+                    Color.clear.frame(height: cellHeight)
                 }
             }
         }
@@ -266,6 +287,7 @@ struct DayCell: View {
     let info: DayInfo
     let isToday: Bool
     var isSpecial = false
+    var height: CGFloat = 58
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -280,7 +302,7 @@ struct DayCell: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(height: height)
             .background(isToday ? Theme.orange : Theme.card)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
@@ -328,6 +350,8 @@ struct YearMonthPicker: View {
                 .buttonStyle(.plain)
             }
             .padding()
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
         }
     }
 }

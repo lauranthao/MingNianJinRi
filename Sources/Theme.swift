@@ -110,7 +110,16 @@ final class SingerStore: ObservableObject {
 struct SingerSwitcher: View {
     @EnvironmentObject var singerStore: SingerStore
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // 大屏一排全放下就直接排，窄屏横向滚动
+        ViewThatFits(in: .horizontal) {
+            singerRow
+            ScrollView(.horizontal, showsIndicators: false) {
+                singerRow
+            }
+        }
+    }
+
+    private var singerRow: some View {
             HStack(spacing: 8) {
                 ForEach(Singer.allCases) { singer in
                     Button {
@@ -132,6 +141,5 @@ struct SingerSwitcher: View {
                 }
             }
             .padding(.vertical, 2)
-        }
     }
 }

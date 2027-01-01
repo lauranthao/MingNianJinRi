@@ -137,6 +137,7 @@ struct SettingsView: View {
     @State private var newDate = Date()
     var body: some View {
         NavigationStack {
+            GeometryReader { geo in
             ZStack {
                 PaperBackground()
                 ScrollView {
@@ -146,6 +147,8 @@ struct SettingsView: View {
                             .foregroundStyle(Theme.ink)
                             .padding(.top, 12)
 
+                        // 大屏设置卡片双列，手机单列
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: 18, alignment: .top)], spacing: 18) {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("在线更新")
                                 .font(.system(size: 18, weight: .black, design: .rounded))
@@ -290,13 +293,15 @@ struct SettingsView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.line, lineWidth: 1))
 
+                        }
                         Text("明年今日，又再要记起。")
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.muted)
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, geo.size.width >= 700 ? 28 : 20)
                     .padding(.bottom, 28)
                 }
+            }
             }
             .navigationBarHidden(true)
         }
