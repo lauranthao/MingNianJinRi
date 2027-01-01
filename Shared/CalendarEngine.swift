@@ -27,6 +27,16 @@ struct DayInfo {
         }
         return DayInfo.lunarDayName(lunarDay)
     }
+    /// 节气与节日合并显示，避免「冬至 · 冬至」这类重复
+    var occasionText: String? {
+        switch (solarTerm, festival) {
+        case let (term?, fest?):
+            return fest.contains(term) ? fest : "\(term) · \(fest)"
+        case let (term?, nil): return term
+        case let (nil, fest?): return fest
+        case (nil, nil): return nil
+        }
+    }
     static func lunarDayName(_ d: Int) -> String {
         let ones = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
         switch d {
@@ -43,13 +53,13 @@ struct DayInfo {
 enum CalendarEngine {
     static var gregorian: Calendar {
         var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        c.timeZone = .current
         c.locale = Locale(identifier: "zh_CN")
         return c
     }
     static var chinese: Calendar {
         var c = Calendar(identifier: .chinese)
-        c.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        c.timeZone = .current
         c.locale = Locale(identifier: "zh_CN")
         return c
     }
@@ -91,8 +101,9 @@ enum CalendarEngine {
         return nil
     }
 
-    static func festival(info: (month: Int, day: Int, lunarMonth: Int, lunarDay: Int, weekday: Int, solarTerm: String?)) -> String? {
-        // 农历节日
+    static func festival(info: (month: Int, day: Int, lunarMonth: Int, lunarDay: Int, weekday: Int, solarTerm: String?, isLeapMonth: Bool)) -> String? {
+        // 农历节日（闰月不重复过节）
+        if !info.isLeapMonth {
         if info.lunarMonth == 1 && info.lunarDay == 1 { return "春节" }
         if info.lunarMonth == 1 && info.lunarDay == 15 { return "元宵节" }
         if info.lunarMonth == 5 && info.lunarDay == 5 { return "端午节" }
@@ -100,6 +111,7 @@ enum CalendarEngine {
         if info.lunarMonth == 8 && info.lunarDay == 15 { return "中秋节" }
         if info.lunarMonth == 9 && info.lunarDay == 9 { return "重阳节" }
         if info.lunarMonth == 12 && info.lunarDay == 8 { return "腊八节" }
+        }
         // 公历节日
         switch (info.month, info.day) {
         case (1, 1): return "元旦"
@@ -138,7 +150,7 @@ enum CalendarEngine {
         let ld = c.component(.day, from: date)
         let leap = c.dateComponents([.month], from: date).isLeapMonth ?? false
         let term = solarTerm(year: y, month: m, day: d)
-        var fest = festival(info: (m, d, lm, ld, wd, term))
+        var fest = festival(info: (m, d, lm, ld, wd, term, leap))
         // 除夕：农历腊月最后一天（次日是正月初一）
         if fest == nil, let next = g.date(byAdding: .day, value: 1, to: date) {
             let nm = c.component(.month, from: next)
@@ -221,17 +233,26 @@ enum SpecialDayCore {
         return (song, LyricPicker.segment(of: song, info: info))
     }
 
+    /// 把月 / 日夹到真实存在的日期（2 月 31 日 -> 2 月 29 日，4 月 31 日 -> 4 月 30 日）
+    static func normalized(month: Int, day: Int) -> (month: Int, day: Int) {
+        let m = min(12, max(1, month))
+        let maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+        return (m, min(maxDay, max(1, day)))
+    }
+
     /// 下一次到来的日期与剩余天数（今天就是这一天时为 0）。
-    /// 月 / 日自动夹到合法范围，2 月 29 日在平年落在 2 月 28 日。
+    /// 2 月 29 日在平年落在 2 月 28 日。
     static func nextOccurrence(month: Int, day: Int, from date: Date) -> (date: Date, daysLeft: Int) {
         let cal = CalendarEngine.gregorian
-        let m = min(12, max(1, month))
+        let normalizedDate = normalized(month: month, day: day)
+        let m = normalizedDate.month
+        let wantedDay = normalizedDate.day
         let today = cal.startOfDay(for: date)
         for yearOffset in 0...1 {
             let year = cal.component(.year, from: today) + yearOffset
             guard let first = cal.date(from: DateComponents(year: year, month: m, day: 1)),
                   let range = cal.range(of: .day, in: .month, for: first) else { continue }
-            let d = min(range.count, max(1, day))
+            let d = min(range.count, wantedDay)
             guard let target = cal.date(from: DateComponents(year: year, month: m, day: d)) else { continue }
             let start = cal.startOfDay(for: target)
             if start >= today {

@@ -55,19 +55,30 @@ final class SpecialDaysStore: ObservableObject {
         }
     }
 
-    func add(name: String, kind: String, month: Int, day: Int) {
+    @discardableResult
+    func add(name: String, kind: String, month: Int, day: Int) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        days.append(SpecialDay(name: trimmed, kind: kind, month: month, day: day))
+        guard !trimmed.isEmpty else { return false }
+        let normalized = SpecialDayCore.normalized(month: month, day: day)
+        guard !days.contains(where: {
+            $0.name == trimmed && $0.kind == kind && $0.month == normalized.month && $0.day == normalized.day
+        }) else { return false }
+        days.append(SpecialDay(name: trimmed, kind: kind, month: normalized.month, day: normalized.day))
         days.sort { ($0.month, $0.day) < ($1.month, $1.day) }
+        return true
     }
 
     func remove(_ special: SpecialDay) {
         days.removeAll { $0.id == special.id }
     }
 
-    func matching(month: Int, day: Int) -> [SpecialDay] {
-        days.filter { $0.matches(month: month, day: day) }
+    /// 2 月 29 日在平年落在 2 月 28 日，与小组件倒计时一致
+    func matching(year: Int, month: Int, day: Int) -> [SpecialDay] {
+        let isLeapYear = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+        return days.filter { special in
+            if special.matches(month: month, day: day) { return true }
+            return !isLeapYear && special.month == 2 && special.day == 29 && month == 2 && day == 28
+        }
     }
 
     /// 专属歌词与小组件共用 Shared 里的同一套挑选逻辑
@@ -83,15 +94,22 @@ struct SpecialDayBanner: View {
     let singer: Singer
     @EnvironmentObject var player: PreviewPlayer
 
+    private var bannerTitle: String {
+        let today = CalendarEngine.info(for: Date())
+        let isToday = info.year == today.year && info.month == today.month && info.day == today.day
+        if special.kind == "生日" {
+            return isToday ? "今天是\(special.name)的生日" : "\(info.month)月\(info.day)日是\(special.name)的生日"
+        }
+        return isToday ? "今天是\(special.name)纪念日" : "\(info.month)月\(info.day)日是\(special.name)纪念日"
+    }
+
     var body: some View {
         let pick = SpecialDaysStore.lyric(for: special, info: info, singer: singer)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: special.kind == "生日" ? "gift.fill" : "heart.fill")
                     .foregroundStyle(.white)
-                Text(special.kind == "生日"
-                     ? "今天是\(special.name)的生日"
-                     : "今天是\(special.name)纪念日")
+                Text(bannerTitle)
                     .font(.system(size: 17, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
                 Spacer()
@@ -131,8 +149,8 @@ struct AppleMusicButton: View {
     @EnvironmentObject var player: PreviewPlayer
     let song: Song
     var compact = false
-    /// 提前查好的曲目直达链接，点按时同步打开，不等网络
-    @State private var resolvedURL: URL?
+    /// 提前查好的曲目直达链接（带歌曲 ID，换歌后绝不误开上一首）
+    @State private var resolved: (songID: String, url: URL)?
 
     var body: some View {
         Button {
@@ -156,7 +174,9 @@ struct AppleMusicButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("在 Apple Music 听《\(song.title)》完整版")
         .task(id: song.id) {
-            resolvedURL = await player.appleMusicURL(for: song)
+            resolved = nil
+            let url = await player.appleMusicURL(for: song)
+            if !Task.isCancelled { resolved = (song.id, url) }
         }
     }
 
@@ -164,7 +184,8 @@ struct AppleMusicButton: View {
     /// 绝不等网络查完才跳（旧版查不到 / 网络慢时点了像没反应）。
     /// music:// 直达音乐 App，失败再退 https 通用链接。
     private func openAppleMusic() {
-        let target = resolvedURL ?? PreviewPlayer.appleMusicSearchURL(for: song)
+        let target = (resolved?.songID == song.id ? resolved?.url : nil)
+            ?? PreviewPlayer.appleMusicSearchURL(for: song)
         UIApplication.shared.open(target, options: [:]) { success in
             guard !success else { return }
             UIApplication.shared.open(PreviewPlayer.appleMusicWebSearchURL(for: song), options: [:], completionHandler: nil)

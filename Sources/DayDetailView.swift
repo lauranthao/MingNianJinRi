@@ -33,13 +33,13 @@ struct DayDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(info.year)年\(info.month)月\(info.day)日")
                             .font(.system(size: 34, weight: .black, design: .rounded))
-                        Text("\(info.weekdayName) · 农历\(info.lunarText)" + (info.solarTerm.map { " · \($0)" } ?? "") + (info.festival.map { " · \($0)" } ?? ""))
+                        Text("\(info.weekdayName) · 农历\(info.lunarText)" + (info.occasionText.map { " · \($0)" } ?? ""))
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Theme.muted)
                     }
                     .foregroundStyle(Theme.ink)
 
-                    ForEach(specialDays.matching(month: info.month, day: info.day)) { special in
+                    ForEach(specialDays.matching(year: info.year, month: info.month, day: info.day)) { special in
                         SpecialDayBanner(special: special, info: info, singer: singer)
                     }
 
@@ -70,6 +70,7 @@ struct DayDetailView: View {
 
                     // 点歌名卡片翻同歌多段
                     Button {
+                        guard !segments.isEmpty else { return }
                         withAnimation(.easeInOut(duration: 0.45)) {
                             flipped.toggle()
                             segmentIndex = (segmentIndex + 1) % segments.count
@@ -83,7 +84,7 @@ struct DayDetailView: View {
                                 Text("《\(pick.song.title)》")
                                     .font(.system(size: 22, weight: .black, design: .rounded))
                                     .foregroundStyle(Theme.ink)
-                                Text("点卡片翻下一段 · \(segmentIndex % segments.count + 1)/\(segments.count)")
+                                Text("点卡片翻下一段 · \(segments.isEmpty ? 0 : segmentIndex % segments.count + 1)/\(segments.count)")
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(Theme.muted)
                                 Text("作词 \(pick.song.lyricist) · 《\(pick.song.album)》\(pick.song.year)")

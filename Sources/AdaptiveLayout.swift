@@ -58,6 +58,13 @@ struct RootView: View {
                     }
                 }
             }
+            .onOpenURL { url in
+                // 小组件点按：每日歌词回日历，纪念日去设置
+                switch url.host {
+                case "special": selection = .settings
+                default: selection = .calendar
+                }
+            }
             .overlay(alignment: .bottom) {
                 MiniPlayerBar()
                     .environmentObject(player)
@@ -69,14 +76,23 @@ struct RootView: View {
         }
     }
 
-    @ViewBuilder
+    /// 大屏四页常驻，切换侧边栏不丢月历位置、画册搜索与滚动状态
     private var detail: some View {
-        switch selection {
-        case .calendar: HomeView()
-        case .albums: AlbumsView()
-        case .favorites: FavoritesView()
-        case .settings: SettingsView()
+        ZStack {
+            page(.calendar) { HomeView() }
+            page(.albums) { AlbumsView() }
+            page(.favorites) { FavoritesView() }
+            page(.settings) { SettingsView() }
         }
+    }
+
+    private func page<Content: View>(_ section: AppSection,
+                                     @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .opacity(selection == section ? 1 : 0)
+            .allowsHitTesting(selection == section)
+            .accessibilityHidden(selection != section)
+            .zIndex(selection == section ? 1 : 0)
     }
 
     private var sidebar: some View {

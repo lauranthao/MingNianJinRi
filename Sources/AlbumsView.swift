@@ -10,23 +10,29 @@ struct AlbumsView: View {
     private var trimmedQuery: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    /// 搜专辑名/歌名/作词，当前歌手内
+    /// 搜专辑名/歌名/作词，当前歌手内；繁简不敏感
+    private func normalized(_ text: String) -> String {
+        let converted = text.applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) ?? text
+        return converted.lowercased().filter { !$0.isWhitespace }
+    }
     private var matchedSongs: [Song] {
         guard !trimmedQuery.isEmpty else { return [] }
-        let q = trimmedQuery.lowercased()
+        let q = normalized(trimmedQuery)
         return SongData.songs(for: singerStore.singer).filter {
-            $0.title.lowercased().contains(q)
-                || $0.album.lowercased().contains(q)
-                || $0.lyricist.lowercased().contains(q)
+            normalized($0.title).contains(q)
+                || normalized($0.album).contains(q)
+                || normalized($0.lyricist).contains(q)
         }
     }
     private var matchedAlbums: [(name: String, year: Int, songs: [Song])] {
         let all = SongData.albums(for: singerStore.singer)
         guard !trimmedQuery.isEmpty else { return all }
-        let q = trimmedQuery.lowercased()
+        let q = normalized(trimmedQuery)
         return all.filter { album in
-            album.name.lowercased().contains(q)
-                || album.songs.contains { $0.title.lowercased().contains(q) }
+            normalized(album.name).contains(q)
+                || album.songs.contains {
+                    normalized($0.title).contains(q) || normalized($0.lyricist).contains(q)
+                }
         }
     }
 
@@ -54,7 +60,7 @@ struct AlbumsView: View {
                         searchBar
                             .frame(maxWidth: 720)
                         if !trimmedQuery.isEmpty {
-                            searchResults
+                            searchResults(width: geo.size.width)
                         }
 
                         // 封面列数随宽度自适应：手机 2 列，duo 展开 3 列，iPad 3-5 列
@@ -119,7 +125,7 @@ struct AlbumsView: View {
     }
 
     @ViewBuilder
-    private var searchResults: some View {
+    private func searchResults(width: CGFloat) -> some View {
         if matchedSongs.isEmpty {
             Text("没找到「\(trimmedQuery)」，换个歌名或专辑名试试。")
                 .font(.system(size: 15, weight: .medium))
@@ -130,7 +136,7 @@ struct AlbumsView: View {
                 Text("找到 \(matchedSongs.count) 首 · \(matchedAlbums.count) 张专辑")
                     .font(.system(size: 15, weight: .black, design: .rounded))
                     .foregroundStyle(Theme.orange)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: min(340, max(260, width - 40))), spacing: 12)], spacing: 12) {
                 ForEach(matchedSongs.prefix(60)) { song in
                     HStack(spacing: 12) {
                         Button { selectedSong = song } label: {
@@ -274,31 +280,6 @@ struct FavoritesView: View {
     @EnvironmentObject var singerStore: SingerStore
     @EnvironmentObject var player: PreviewPlayer
     @State private var selectedSong: Song?
-    @State private var query = ""
-
-    private var trimmedQuery: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    /// 搜专辑名/歌名/作词，当前歌手内
-    private var matchedSongs: [Song] {
-        guard !trimmedQuery.isEmpty else { return [] }
-        let q = trimmedQuery.lowercased()
-        return SongData.songs(for: singerStore.singer).filter {
-            $0.title.lowercased().contains(q)
-                || $0.album.lowercased().contains(q)
-                || $0.lyricist.lowercased().contains(q)
-        }
-    }
-    private var matchedAlbums: [(name: String, year: Int, songs: [Song])] {
-        let all = SongData.albums(for: singerStore.singer)
-        guard !trimmedQuery.isEmpty else { return all }
-        let q = trimmedQuery.lowercased()
-        return all.filter { album in
-            album.name.lowercased().contains(q)
-                || album.songs.contains { $0.title.lowercased().contains(q) }
-        }
-    }
-
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
@@ -331,7 +312,7 @@ struct FavoritesView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, 70)
                         } else {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 14)], spacing: 14) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(340, max(260, geo.size.width - 40))), spacing: 14)], spacing: 14) {
                             ForEach(favs) { song in
                                 HStack(spacing: 12) {
                                     Button { selectedSong = song } label: {

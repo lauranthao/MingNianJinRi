@@ -11,13 +11,29 @@ struct HomeView: View {
     @State private var showPicker = false
     @State private var flipped = false
     @State private var segmentIndex = 0
-
-    private let todayInfo = CalendarEngine.info(for: Date())
+    @State private var todayInfo: DayInfo
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let t = CalendarEngine.info(for: Date())
         _displayYear = State(initialValue: t.year)
         _displayMonth = State(initialValue: t.month)
+        _todayInfo = State(initialValue: t)
+    }
+
+    /// 跨零点或从后台回来时刷新「今天」，月历若正停在旧的当月也跟着走
+    private func refreshToday() {
+        let now = CalendarEngine.info(for: Date())
+        guard now.year != todayInfo.year || now.month != todayInfo.month || now.day != todayInfo.day else { return }
+        let wasShowingTodayMonth = displayYear == todayInfo.year && displayMonth == todayInfo.month
+        todayInfo = now
+        if wasShowingTodayMonth {
+            displayYear = now.year
+            displayMonth = now.month
+        }
+        let pick = LyricPicker.pick(for: now, singer: singerStore.singer)
+        segmentIndex = pick.song.segments.firstIndex(of: pick.segment) ?? 0
+        flipped = false
     }
 
     var body: some View {
@@ -29,7 +45,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         header
                         SingerSwitcher()
-                        ForEach(specialDays.matching(month: todayInfo.month, day: todayInfo.day)) { special in
+                        ForEach(specialDays.matching(year: todayInfo.year, month: todayInfo.month, day: todayInfo.day)) { special in
                             SpecialDayBanner(special: special, info: todayInfo, singer: singerStore.singer)
                         }
                         // 大屏双栏：左今日歌词卡，右月历；
@@ -69,7 +85,11 @@ struct HomeView: View {
                     .environmentObject(player)
                     .environmentObject(specialDays)
             }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { refreshToday() }
+            }
             .onAppear {
+                refreshToday()
                 let pick = LyricPicker.pick(for: todayInfo, singer: singerStore.singer)
                 segmentIndex = pick.song.segments.firstIndex(of: pick.segment) ?? 0
             }
@@ -116,12 +136,13 @@ struct HomeView: View {
                 HeartButton(songID: pick.song.id, size: 22)
             }
             .foregroundStyle(Theme.ink)
-            Text("农历\(todayInfo.lunarText)" + (todayInfo.solarTerm.map { " · \($0)" } ?? "") + (todayInfo.festival.map { " · \($0)" } ?? ""))
+            Text("农历\(todayInfo.lunarText)" + (todayInfo.occasionText.map { " · \($0)" } ?? ""))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Theme.muted)
 
             // 点歌名卡片翻同歌多段
             Button {
+                guard !segments.isEmpty else { return }
                 withAnimation(.easeInOut(duration: 0.45)) {
                     flipped.toggle()
                     segmentIndex = (segmentIndex + 1) % segments.count
@@ -137,7 +158,7 @@ struct HomeView: View {
                         Text("《\(pick.song.title)》")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(Theme.orange)
-                        Text("· \(pick.reason) · 点卡片翻下一段 \(segmentIndex % segments.count + 1)/\(segments.count)")
+                        Text("· \(pick.reason) · 点卡片翻下一段 \(segments.isEmpty ? 0 : segmentIndex % segments.count + 1)/\(segments.count)")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(Theme.muted)
                         Spacer()
@@ -239,7 +260,7 @@ struct HomeView: View {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
                 if let info = cell {
                     DayCell(info: info, isToday: isSameDay(info, todayInfo),
-                            isSpecial: !specialDays.matching(month: info.month, day: info.day).isEmpty,
+                            isSpecial: !specialDays.matching(year: info.year, month: info.month, day: info.day).isEmpty,
                             height: cellHeight) {
                         selected = info
                     }

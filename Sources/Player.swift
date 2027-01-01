@@ -19,6 +19,9 @@ final class PreviewPlayer: ObservableObject {
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var loadTask: Task<Void, Never>?
+    private var statusObservation: NSKeyValueObservation?
+    private var previewCache: [String: URL] = [:]
+    private var trackCache: [String: URL] = [:]
 
     /// 歌手在曲库里的写法（繁体/英文名），用于严格匹配
     private static let artistAliases: [Singer: [String]] = [
@@ -37,6 +40,10 @@ final class PreviewPlayer: ObservableObject {
     func isCurrent(_ song: Song) -> Bool { currentSongID == song.id }
 
     func toggle(_ song: Song) {
+        if isCurrent(song), isLoading {
+            stop()   // 加载中再点 = 取消，不重复发起搜索
+            return
+        }
         if isCurrent(song), player != nil {
             if isPlaying { pause() } else { resume() }
             return
@@ -56,7 +63,13 @@ final class PreviewPlayer: ObservableObject {
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let url = try await Self.fetchPreviewURL(for: song)
+                let url: URL?
+                if let cached = self.previewCache[song.id] {
+                    url = cached
+                } else {
+                    url = try await Self.fetchPreviewURL(for: song)
+                    if let url { self.previewCache[song.id] = url }
+                }
                 if Task.isCancelled { return }
                 guard let url else {
                     self.isLoading = false
@@ -80,9 +93,10 @@ final class PreviewPlayer: ObservableObject {
     }
 
     func resume() {
-        guard player != nil else { return }
+        guard let player else { return }
         activateSession()
-        player?.play()
+        if progress >= 1 { player.seek(to: .zero); progress = 0; elapsed = 0 }
+        player.play()
         isPlaying = true
     }
 
@@ -96,6 +110,8 @@ final class PreviewPlayer: ObservableObject {
     }
 
     private func stopInternal() {
+        statusObservation?.invalidate()
+        statusObservation = nil
         if let timeObserver, let player { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
@@ -115,6 +131,15 @@ final class PreviewPlayer: ObservableObject {
         let item = AVPlayerItem(url: url)
         let p = AVPlayer(playerItem: item)
         player = p
+        statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in
+                guard let self, self.player?.currentItem === item else { return }
+                let title = self.currentTitle
+                self.stop()
+                self.notice = "《\(title)》试听加载失败，检查一下网络再试。"
+            }
+        }
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
         ) { [weak self] _ in
@@ -158,9 +183,10 @@ final class PreviewPlayer: ObservableObject {
     }
 
     private static func fetchPreviewURL(for song: Song) async throws -> URL? {
-        // 依次查港/台/大陆/美区曲库，任一区严格匹配到就用
+        // 依次查港/台/大陆/美区曲库，任一区严格匹配到带试听的就用
         for country in ["HK", "TW", "CN", "US"] {
-            if let found = try await search(song: song, country: country), let url = found.preview {
+            let candidates = try await search(song: song, country: country)
+            if let url = candidates.compactMap(\.preview).first {
                 return url
             }
         }
@@ -172,10 +198,14 @@ final class PreviewPlayer: ObservableObject {
     /// 链接换成 music:// 直达音乐 App（https 通用链接在部分
     /// 地区 / 账号下只会开网页甚至没反应）。
     func appleMusicURL(for song: Song) async -> URL {
+        if let cached = trackCache[song.id] { return cached }
         for country in ["US", "HK", "TW", "CN"] {
-            if let found = try? await Self.search(song: song, country: country),
-               let link = found.trackView {
-                return Self.musicSchemeURL(from: link)
+            if Task.isCancelled { break }
+            let candidates = (try? await Self.search(song: song, country: country)) ?? []
+            if let link = candidates.compactMap(\.trackView).first {
+                let url = Self.musicSchemeURL(from: link)
+                trackCache[song.id] = url
+                return url
             }
         }
         return Self.appleMusicSearchURL(for: song)
@@ -201,7 +231,9 @@ final class PreviewPlayer: ObservableObject {
         return comps.url ?? url
     }
 
-    private static func search(song: Song, country: String) async throws -> (preview: URL?, trackView: URL?)? {
+    /// 返回按匹配质量排序的候选：完整歌名全对 > 去括号后缀全对，
+    /// 歌手全对 > 歌手包含别名（合作曲）。歌名不对一律不用。
+    private static func search(song: Song, country: String) async throws -> [(preview: URL?, trackView: URL?)] {
         var comps = URLComponents(string: "https://itunes.apple.com/search")!
         comps.queryItems = [
             URLQueryItem(name: "term", value: "\(song.singer.name) \(song.title)"),
@@ -210,39 +242,47 @@ final class PreviewPlayer: ObservableObject {
             URLQueryItem(name: "limit", value: "25"),
             URLQueryItem(name: "country", value: country),
         ]
-        guard let url = comps.url else { return nil }
+        guard let url = comps.url else { return [] }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 12
+        request.timeoutInterval = 8
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
         let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
-        let aliases = (artistAliases[song.singer] ?? [song.singer.name]).map(normalize)
-        let wantTitle = normalize(song.title)
-        // 优先：歌手全对 + 歌名全对；其次歌手包含别名 + 歌名全对。歌名不对一律不用。
-        var fallback: (preview: URL?, trackView: URL?)?
+        let aliases = (artistAliases[song.singer] ?? [song.singer.name]).map { normalize($0) }
+        let wantFull = normalize(song.title, stripSuffix: false)
+        let wantStripped = normalize(song.title)
+        var ranked: [(score: Int, preview: URL?, trackView: URL?)] = []
         for track in decoded.results {
             guard let artist = track.artistName, let title = track.trackName else { continue }
-            guard normalize(title) == wantTitle else { continue }
+            let full = normalize(title, stripSuffix: false)
+            let stripped = normalize(title)
+            let titleScore: Int
+            if full == wantFull { titleScore = 2 }
+            else if stripped == wantStripped { titleScore = 1 }
+            else { continue }
             let previewURL = track.previewUrl.flatMap { URL(string: $0) }
             let trackViewURL = track.trackViewUrl.flatMap { URL(string: $0) }
             guard previewURL != nil || trackViewURL != nil else { continue }
             let artistNorm = normalize(artist)
-            if aliases.contains(artistNorm) { return (previewURL, trackViewURL) }
-            if fallback == nil, aliases.contains(where: { artistNorm.contains($0) }) {
-                fallback = (previewURL, trackViewURL)
-            }
+            let artistScore: Int
+            if aliases.contains(artistNorm) { artistScore = 2 }
+            else if aliases.contains(where: { artistNorm.contains($0) }) { artistScore = 1 }
+            else { continue }
+            ranked.append((titleScore * 10 + artistScore, previewURL, trackViewURL))
         }
-        return fallback
+        return ranked.sorted { $0.score > $1.score }.map { ($0.preview, $0.trackView) }
     }
 
     /// 繁→简、去括号后缀（Live/电影版等）、去标点空格、小写
-    private static func normalize(_ raw: String) -> String {
+    private static func normalize(_ raw: String, stripSuffix: Bool = true) -> String {
         var s = raw
         if let converted = s.applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) {
             s = converted
         }
-        for sep in ["(", "（", "[", "【"] {
-            if let range = s.range(of: sep) { s = String(s[..<range.lowerBound]) }
+        if stripSuffix {
+            for sep in ["(", "（", "[", "【"] {
+                if let range = s.range(of: sep) { s = String(s[..<range.lowerBound]) }
+            }
         }
         let stripped = s.unicodeScalars.filter {
             CharacterSet.alphanumerics.contains($0)
@@ -288,7 +328,8 @@ struct MiniPlayerBar: View {
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
                     Button {
-                        if player.isPlaying { player.pause() } else { player.resume() }
+                        if player.isLoading { player.stop() }
+                        else if player.isPlaying { player.pause() } else { player.resume() }
                     } label: {
                         ZStack {
                             Circle().fill(Theme.orange)

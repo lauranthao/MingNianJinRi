@@ -213,7 +213,10 @@ enum SongData {
         }
         return order.map { name in
             let list = map[name] ?? []
-            return (name: name, year: list.first?.year ?? 0, songs: list)
+            // 同名专辑个别曲目年份写法不一时，取出现最多的年份
+            let yearCounts = Dictionary(grouping: list, by: \.year).mapValues(\.count)
+            let year = yearCounts.max { ($0.value, -$0.key) < ($1.value, -$1.key) }?.key ?? 0
+            return (name: name, year: year, songs: list)
         }
     }
 

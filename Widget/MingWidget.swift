@@ -70,8 +70,7 @@ struct MingWidgetView: View {
 
     private var lunarLine: String {
         "农历\(entry.info.lunarText)"
-            + (entry.info.solarTerm.map { " · \($0)" } ?? "")
-            + (entry.info.festival.map { " · \($0)" } ?? "")
+            + (entry.info.occasionText.map { " · \($0)" } ?? "")
     }
 
     var body: some View {
@@ -83,7 +82,7 @@ struct MingWidgetView: View {
                 Text("\(entry.info.month).\(entry.info.day) 「\(shortSegment(entry.segment, max: 12))」")
                     .containerBackground(for: .widget) { Color.clear }
             case .systemMedium: medium
-            case .systemLarge: large
+            case .systemLarge, .systemExtraLarge: large
             default: small
             }
         }
@@ -273,7 +272,7 @@ struct MingWidget: Widget {
         }
         .configurationDisplayName("明年今日")
         .description("每日一句歌词，配公历、农历、节气与节日。桌面与锁屏都能放。")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
@@ -344,8 +343,9 @@ struct SpecialProvider: AppIntentTimelineProvider {
         return Timeline(entries: entries, policy: .after(next))
     }
     private func entry(for date: Date, configuration: SpecialDayIntent) -> SpecialEntry {
-        let month = min(12, max(1, configuration.month))
-        let day = min(31, max(1, configuration.day))
+        let normalized = SpecialDayCore.normalized(month: configuration.month, day: configuration.day)
+        let month = normalized.month
+        let day = normalized.day
         let next = SpecialDayCore.nextOccurrence(month: month, day: day, from: date)
         let targetInfo = CalendarEngine.info(for: next.date)
         let name = configuration.name.trimmingCharacters(in: .whitespaces)
@@ -373,6 +373,7 @@ struct SpecialWidgetView: View {
                      : "纪念日未设置")
                     .containerBackground(for: .widget) { Color.clear }
             case .systemMedium: medium
+            case .systemLarge, .systemExtraLarge: large
             default: small
             }
         }
@@ -527,6 +528,71 @@ struct SpecialWidgetView: View {
         .containerBackground(WidgetStyle.paperGradient, for: .widget)
     }
 
+    private var large: some View {
+        Group {
+            if entry.isConfigured {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Image(systemName: entry.kind.icon)
+                            .font(.system(size: 16, weight: .black))
+                            .foregroundStyle(WidgetStyle.orange)
+                        Text(entry.title)
+                            .font(.system(size: 22, weight: .black, design: .rounded))
+                            .foregroundStyle(WidgetStyle.ink)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                        Spacer()
+                        Text("专属歌词")
+                            .font(.system(size: 12, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(WidgetStyle.orange)
+                            .rotationEffect(.degrees(-3))
+                            .padding(.trailing, 2)
+                    }
+                    Text("\(entry.month)月\(entry.day)日")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(WidgetStyle.muted)
+                    Rectangle().fill(WidgetStyle.line).frame(height: 1)
+                    Spacer(minLength: 0)
+                    if entry.daysLeft == 0 {
+                        Text("就是今天")
+                            .font(.system(size: 42, weight: .black, design: .rounded))
+                            .foregroundStyle(WidgetStyle.orange)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Text("还有")
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(WidgetStyle.muted)
+                            Text("\(entry.daysLeft)")
+                                .font(.system(size: 56, weight: .black, design: .rounded))
+                                .foregroundStyle(WidgetStyle.orange)
+                            Text("天")
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(WidgetStyle.muted)
+                        }
+                    }
+                    Text("「\(entry.segment)」")
+                        .font(.system(size: 27, weight: .black, design: .rounded))
+                        .foregroundStyle(WidgetStyle.ink)
+                        .lineLimit(4)
+                        .minimumScaleFactor(0.72)
+                    Text("《\(entry.songTitle)》· 陈奕迅")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(WidgetStyle.orange)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            } else {
+                guide
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .containerBackground(WidgetStyle.paperGradient, for: .widget)
+    }
+
     private var accessoryCircular: some View {
         VStack(spacing: 0) {
             Image(systemName: entry.kind.icon)
@@ -588,7 +654,7 @@ struct SpecialDayWidget: Widget {
         }
         .configurationDisplayName("生日 · 纪念日")
         .description("倒计时加专属歌词。添加后长按小组件，编辑填名字和日期。")
-        .supportedFamilies([.systemSmall, .systemMedium,
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }

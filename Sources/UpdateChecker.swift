@@ -64,7 +64,11 @@ final class UpdateChecker: ObservableObject {
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                if manual { statusText = "暂时查不到，稍后再试" }
+                if manual {
+                    statusText = (response as? HTTPURLResponse)?.statusCode == 404
+                        ? "还没有发布版本"
+                        : "暂时查不到，稍后再试"
+                }
                 return
             }
             let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
@@ -87,21 +91,23 @@ final class UpdateChecker: ObservableObject {
         }
     }
 
-    /// tag 形如 v0.1.0-build11 时比 build 号；否则比语义版本。
+    /// tag 形如 v0.1.0-build11：先比语义版本，再比 build 号，
+    /// 避免以后升到 0.2.0 但 build 号较小时漏报。
     static func isNewer(tag: String) -> Bool {
         let currentBuild = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
-        if let range = tag.range(of: #"build(\d+)"#, options: .regularExpression) {
-            let digits = tag[range].filter(\.isNumber)
-            if let remoteBuild = Int(digits) { return remoteBuild > currentBuild }
-        }
         let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
             .split(separator: ".").map { Int($0) ?? 0 }
-        let remote = tag.filter { $0.isNumber || $0 == "." }
+        let versionPart = tag.split(separator: "-").first.map(String.init) ?? tag
+        let remote = versionPart.filter { $0.isNumber || $0 == "." }
             .split(separator: ".").map { Int($0) ?? 0 }
         for i in 0..<max(current.count, remote.count) {
             let c = i < current.count ? current[i] : 0
             let r = i < remote.count ? remote[i] : 0
             if r != c { return r > c }
+        }
+        if let range = tag.range(of: #"build(\d+)"#, options: .regularExpression) {
+            let digits = tag[range].filter(\.isNumber)
+            if let remoteBuild = Int(digits) { return remoteBuild > currentBuild }
         }
         return false
     }
@@ -135,6 +141,7 @@ struct SettingsView: View {
     @State private var newName = ""
     @State private var newKind = "生日"
     @State private var newDate = Date()
+    @State private var specialStatus: String?
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
@@ -148,7 +155,7 @@ struct SettingsView: View {
                             .padding(.top, 12)
 
                         // 大屏设置卡片双列，手机单列
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: 18, alignment: .top)], spacing: 18) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(360, max(260, geo.size.width - 40))), spacing: 18, alignment: .top)], spacing: 18) {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("在线更新")
                                 .font(.system(size: 18, weight: .black, design: .rounded))
@@ -266,13 +273,14 @@ struct SettingsView: View {
                                 Spacer()
                                 Button {
                                     let cal = CalendarEngine.gregorian
-                                    specialDays.add(
+                                    let added = specialDays.add(
                                         name: newName,
                                         kind: newKind,
                                         month: cal.component(.month, from: newDate),
                                         day: cal.component(.day, from: newDate)
                                     )
-                                    newName = ""
+                                    specialStatus = added ? "记下了" : "这个日子已经记过了"
+                                    if added { newName = "" }
                                 } label: {
                                     Text("记下")
                                         .font(.system(size: 15, weight: .bold))
@@ -285,6 +293,11 @@ struct SettingsView: View {
                                 .buttonStyle(.plain)
                                 .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                                 .opacity(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                            }
+                            if let specialStatus {
+                                Text(specialStatus)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Theme.muted)
                             }
                         }
                         .padding(18)
