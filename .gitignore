@@ -3,3 +3,5 @@ Payload/
 *.ipa
 MingNianJinRi.xcodeproj/
 .DS_Store
+portrait-raw/
+refs/
