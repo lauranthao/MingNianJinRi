@@ -29,7 +29,8 @@ struct MingProvider: TimelineProvider {
     }
     private func entry(for date: Date) -> MingEntry {
         let info = CalendarEngine.info(for: date)
-        let pick = LyricPicker.pick(for: info)
+        // 无 App Group 读不到 App 内歌手选择，小组件固定默认陈奕迅
+        let pick = LyricPicker.pick(for: info, singer: .eason)
         return MingEntry(date: date, info: info, songTitle: pick.song.title, segment: pick.segment, reason: pick.reason)
     }
 }
@@ -71,7 +72,7 @@ struct MingWidgetView: View {
                 .foregroundStyle(ink)
                 .lineLimit(3)
                 .minimumScaleFactor(0.8)
-            Text("《\(entry.songTitle)》· \(entry.reason)")
+            Text("《\(entry.songTitle)》· 陈奕迅 · \(entry.reason)")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(orange)
                 .lineLimit(1)

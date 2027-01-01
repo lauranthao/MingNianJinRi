@@ -13,14 +13,17 @@ targets:
           - Info.plist
       - path: Sources
       - path: Shared
-    # build5: 不嵌入小组件 appex。自签链签 appex 后 App 装上进不去
-    # （build2 无 appex 能开，build4 带 appex 进不去）；Widget 源码保留，
-    # 签名路线确认能签扩展后再加回 dependencies embed。
+    # build9: 小组件 appex 重新嵌入。注意自签工具须连扩展一起签，
+    # 只签主 App、剥掉 PlugIns 时小组件不会出现；扩展签名不对时
+    # 可能装上进不去，届时去掉 embed 回到无小组件版。
+    dependencies:
+      - target: MingWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.haostudio.mingnianjinri
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "8"
+        CURRENT_PROJECT_VERSION: "9"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "NO"
@@ -39,7 +42,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.haostudio.mingnianjinri.widget
         MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "8"
+        CURRENT_PROJECT_VERSION: "9"
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "NO"
