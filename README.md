@@ -7,7 +7,7 @@
 <p align="center">每天一句歌词，陪你过日子。</p>
 
 <p align="center">
-  iOS 17+ · iPhone / iPad / duo · 十位歌手 · 1562 首歌
+  iOS 17+ · iPhone / iPad / duo · 十位歌手 · 1562 首歌 · <a href="LICENSE">MIT 开源</a>
 </p>
 
 ---
@@ -139,6 +139,13 @@ bash scripts/build_ipa.sh 16
 与生日 · 纪念日（倒计时加专属歌词，长按编辑填名字和日期）。
 默认陈奕迅，每天零点自动换一句。
 自签时须连小组件扩展一起签，只签主 App 时小组件不会出现。
+
+## 开源许可
+
+本项目代码以 [MIT License](LICENSE) 开源：可以自由使用、修改和分发，
+保留版权与许可声明即可。
+
+歌词短句、歌曲与歌手相关权利归各自权利人所有，不在 MIT 许可范围内。
 
 ---
 
