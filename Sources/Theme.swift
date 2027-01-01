@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import WidgetKit
 
 enum Theme {
     /// 深色模式：跟随系统外观自动切换（设置里也可手动选浅色/深色）。
@@ -100,20 +99,10 @@ struct HeartButton: View {
 
 final class SingerStore: ObservableObject {
     @Published var singer: Singer {
-        didSet {
-            guard singer != oldValue else { return }
-            // 写进 App Group 共享容器并刷新小组件，
-            // 桌面 / 锁屏小组件立刻跟随新歌手
-            SharedSingerSelection.save(singer)
-            WidgetCenter.shared.reloadAllTimelines()
-        }
+        didSet { UserDefaults.standard.set(singer.rawValue, forKey: "selectedSinger") }
     }
     init() {
-        singer = SharedSingerSelection.load()
-        // 同步一份到共享容器（旧版本只存了本机时靠这步迁移），
-        // 并刷新小组件，让它跟上当前歌手
-        SharedSingerSelection.save(singer)
-        WidgetCenter.shared.reloadAllTimelines()
+        singer = Singer(rawValue: UserDefaults.standard.string(forKey: "selectedSinger") ?? "") ?? .eason
     }
 }
 

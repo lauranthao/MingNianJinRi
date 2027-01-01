@@ -268,7 +268,7 @@ struct SpecialDaysView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "rectangle.on.rectangle")
                 .foregroundStyle(Theme.orange)
-            Text("桌面和锁屏长按添加「生日 · 纪念日」小组件，会自动显示这里最近的一个日子；想固定某一个，长按小组件 → 编辑填名字和日期。")
+            Text("桌面和锁屏长按添加「生日 · 纪念日」小组件看倒计时。添加后长按小组件 → 编辑，填同样的名字、类型和日期；年份填了还会显示第几年。")
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Theme.muted)
         }

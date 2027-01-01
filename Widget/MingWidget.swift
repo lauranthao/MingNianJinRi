@@ -34,16 +34,12 @@ private func shortSegment(_ segment: String, max: Int) -> String {
 struct MingEntry: TimelineEntry {
     let date: Date
     let info: DayInfo
-    let singerName: String
-    let singerRaw: String
     let songTitle: String
     let segment: String
     let reason: String
 }
 
 struct MingProvider: TimelineProvider {
-    /// 固定歌手版小组件写死歌手；nil 时跟随 App 设置（共享容器）。
-    var fixedSinger: Singer? = nil
     func placeholder(in context: Context) -> MingEntry { entry(for: Date()) }
     func getSnapshot(in context: Context, completion: @escaping (MingEntry) -> Void) {
         completion(entry(for: Date()))
@@ -61,15 +57,10 @@ struct MingProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .after(next)))
     }
     private func entry(for date: Date) -> MingEntry {
-        entry(for: date, singer: fixedSinger ?? SharedSingerSelection.load())
-    }
-    func entry(for date: Date, singer: Singer) -> MingEntry {
         let info = CalendarEngine.info(for: date)
-        // 跟随 App 设置里选择的歌手（App Group 共享容器，读不到默认陈奕迅）。
-        // 注意：保持 StaticConfiguration，不要改成 AppIntentConfiguration——
-        // 已放桌面的旧小组件无法迁移配置类型，改了会直接空白（build17 教训）。
-        let pick = LyricPicker.pick(for: info, singer: singer)
-        return MingEntry(date: date, info: info, singerName: singer.name, singerRaw: singer.rawValue, songTitle: pick.song.title, segment: pick.segment, reason: pick.reason)
+        // 无 App Group 读不到 App 内歌手选择，小组件固定默认陈奕迅
+        let pick = LyricPicker.pick(for: info, singer: .eason)
+        return MingEntry(date: date, info: info, songTitle: pick.song.title, segment: pick.segment, reason: pick.reason)
     }
 }
 
@@ -80,74 +71,6 @@ struct MingWidgetView: View {
     private var lunarLine: String {
         "农历\(entry.info.lunarText)"
             + (entry.info.occasionText.map { " · \($0)" } ?? "")
-    }
-
-    private var englishName: String {
-        switch entry.singerRaw {
-        case "eason": return "EASON CHAN"
-        case "jacky": return "JACKY CHEUNG"
-        case "ronald": return "RONALD CHENG"
-        case "leslie": return "LESLIE CHEUNG"
-        case "gareth": return "GARETH.T"
-        case "joker": return "JOKER XUE"
-        case "jason": return "JASON ZHANG"
-        case "dean": return "DEAN TING"
-        case "ronghao": return "LI RONGHAO"
-        case "eric": return "ERIC CHOU"
-        default: return "MING NIAN JIN RI"
-        }
-    }
-
-    // 右侧歌手肖像（照真实写真重画的墨线图，随设置歌手变化）
-    private func portrait(height: CGFloat) -> some View {
-        Image("cover-\(entry.singerRaw)-a")
-            .resizable()
-            .scaledToFit()
-            .frame(height: height)
-            .accessibilityHidden(true)
-    }
-
-    // 日期头：左大日期数字 + 月 星期 节气(橙) / 农历
-    private func dateHeader(daySize: CGFloat) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text("\(entry.info.day)")
-                .font(.system(size: daySize, weight: .black, design: .rounded))
-                .foregroundStyle(WidgetStyle.ink)
-                .lineLimit(1)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text("\(entry.info.month) 月")
-                    Text(entry.info.weekdayName)
-                    if let occasion = entry.info.occasionText {
-                        Text(occasion).foregroundStyle(WidgetStyle.orange)
-                    }
-                }
-                .font(.system(size: daySize * 0.34, weight: .bold))
-                .foregroundStyle(WidgetStyle.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                Text("农历\(entry.info.lunarText)")
-                    .font(.system(size: daySize * 0.3, weight: .medium))
-                    .foregroundStyle(WidgetStyle.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(.top, daySize * 0.14)
-        }
-    }
-
-    // 底部出处：橙色声波 + 歌手 · 歌名
-    private func credit(size: CGFloat) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: "waveform")
-                .font(.system(size: size, weight: .black))
-                .foregroundStyle(WidgetStyle.orange)
-            Text("\(entry.singerName) · \(entry.songTitle)")
-                .font(.system(size: size, weight: .bold))
-                .foregroundStyle(WidgetStyle.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
     }
 
     var body: some View {
@@ -164,58 +87,94 @@ struct MingWidgetView: View {
             }
         }
         .widgetURL(URL(string: "mingnianjinri://today"))
-        .accessibilityLabel("\(entry.info.month)月\(entry.info.day)日，\(entry.segment)，出自\(entry.singerName)《\(entry.songTitle)》")
+        .accessibilityLabel("\(entry.info.month)月\(entry.info.day)日，\(entry.segment)，出自陈奕迅《\(entry.songTitle)》")
     }
 
     // MARK: 桌面小
     private var small: some View {
         VStack(alignment: .leading, spacing: 4) {
-            dateHeader(daySize: 34)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text("\(entry.info.month).\(entry.info.day)")
+                    .font(.system(size: 25, weight: .black, design: .rounded))
+                    .foregroundStyle(WidgetStyle.ink)
+                Text(entry.info.weekdayName)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(WidgetStyle.orange)
+                Spacer(minLength: 0)
+                Image(systemName: "music.note")
+                    .font(.system(size: 12, weight: .black))
+                    .foregroundStyle(WidgetStyle.orange)
+            }
+            Text(lunarLine)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(WidgetStyle.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer(minLength: 2)
-            Text(entry.segment)
-                .font(.system(size: 17, weight: .black, design: .rounded))
+            Text("「\(entry.segment)」")
+                .font(.system(size: 16, weight: .black, design: .rounded))
                 .foregroundStyle(WidgetStyle.ink)
-                .lineLimit(3)
+                .lineLimit(4)
                 .minimumScaleFactor(0.72)
                 .fixedSize(horizontal: false, vertical: true)
-            credit(size: 11)
+            Text("《\(entry.songTitle)》· 陈奕迅")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(WidgetStyle.orange)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .overlay(alignment: .bottomTrailing) {
-            portrait(height: 62).opacity(0.9).padding(.trailing, 6)
-        }
         .containerBackground(WidgetStyle.paperGradient, for: .widget)
     }
 
-    // MARK: 桌面中（照参考版式：左大日期+歌词，右歌手肖像）
+    // MARK: 桌面中
     private var medium: some View {
-        HStack(alignment: .top, spacing: 6) {
-            VStack(alignment: .leading, spacing: 5) {
-                dateHeader(daySize: 46)
-                Spacer(minLength: 2)
-                Text(entry.segment)
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(entry.info.month).\(entry.info.day)")
+                    .font(.system(size: 34, weight: .black, design: .rounded))
+                    .foregroundStyle(WidgetStyle.ink)
+                Text(entry.info.weekdayName)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(WidgetStyle.orange)
+                Text(lunarLine)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(WidgetStyle.muted)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Text("明年今日")
+                    .font(.system(size: 11, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(WidgetStyle.orange)
+                    .rotationEffect(.degrees(-3))
+                    .padding(.leading, 2)
+            }
+            .frame(width: 104, alignment: .leading)
+
+            Rectangle().fill(WidgetStyle.line).frame(width: 1)
+                .padding(.vertical, 2)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Spacer(minLength: 0)
+                Text("「\(entry.segment)」")
                     .font(.system(size: 21, weight: .black, design: .rounded))
                     .foregroundStyle(WidgetStyle.ink)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.7)
-                    .fixedSize(horizontal: false, vertical: true)
-                credit(size: 12.5)
+                    .lineLimit(4)
+                    .minimumScaleFactor(0.72)
+                Text("《\(entry.songTitle)》· 陈奕迅 · \(entry.reason)")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(WidgetStyle.orange)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(englishName)
-                    .font(.system(size: 11, weight: .black, design: .rounded))
-                    .foregroundStyle(WidgetStyle.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                portrait(height: 104)
-            }
-            .frame(width: 96, alignment: .trailing)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .containerBackground(WidgetStyle.paperGradient, for: .widget)
     }
@@ -223,25 +182,39 @@ struct MingWidgetView: View {
     // MARK: 桌面大
     private var large: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 6) {
-                dateHeader(daySize: 58)
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(englishName)
-                        .font(.system(size: 13, weight: .black, design: .rounded))
-                        .foregroundStyle(WidgetStyle.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    portrait(height: 128)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(entry.info.month).\(entry.info.day)")
+                    .font(.system(size: 44, weight: .black, design: .rounded))
+                    .foregroundStyle(WidgetStyle.ink)
+                Text(entry.info.weekdayName)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(WidgetStyle.orange)
+                Spacer()
+                Text("明年今日")
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(WidgetStyle.orange)
+                    .rotationEffect(.degrees(-3))
+                    .padding(.trailing, 2)
             }
+            Text(lunarLine)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(WidgetStyle.muted)
+                .lineLimit(1)
+            Rectangle().fill(WidgetStyle.line).frame(height: 1)
             Spacer(minLength: 0)
-            Text(entry.segment)
+            Text("「\(entry.segment)」")
                 .font(.system(size: 30, weight: .black, design: .rounded))
                 .foregroundStyle(WidgetStyle.ink)
                 .lineLimit(5)
                 .minimumScaleFactor(0.7)
-            credit(size: 14)
+            Text("《\(entry.songTitle)》· 陈奕迅 · \(entry.reason)")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(WidgetStyle.orange)
+                .lineLimit(1)
+            Spacer(minLength: 0)
             Text("每天一句歌词，陪你过日子")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(WidgetStyle.muted)
@@ -281,7 +254,7 @@ struct MingWidgetView: View {
                 .font(.system(size: 14.5, weight: .black, design: .rounded))
                 .lineLimit(2)
                 .minimumScaleFactor(0.78)
-            Text("《\(entry.songTitle)》· \(entry.singerName)")
+            Text("《\(entry.songTitle)》· 陈奕迅")
                 .font(.system(size: 10.5, weight: .bold))
                 .opacity(0.8)
                 .lineLimit(1)
@@ -298,64 +271,11 @@ struct MingWidget: Widget {
             MingWidgetView(entry: entry)
         }
         .configurationDisplayName("明年今日")
-        .description("每日一句歌词，配公历、农历、节气与节日。歌手跟随 App 设置里的选择。桌面与锁屏都能放。")
+        .description("每日一句歌词，配公历、农历、节气与节日。桌面与锁屏都能放。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
-}
-
-
-// MARK: - 每日歌词小组件（歌手版）
-// 自签工具常剥掉 App Group 共享容器，静态跟随版就读不到 App 设置里的
-// 歌手、一直停在陈奕迅。build20 的可配置版（AppIntent 长按编辑选歌手）
-// 在 chen 真机自签下选完只剩骨架占位、时间线不下发（build21 实测）。
-// 改为十位歌手各一个静态小组件：添加时在小组件库里直接选歌手版，
-// 走和跟随版同一条已验证能显示的静态路线，不依赖共享容器、不依赖
-// AppIntent 配置解析，一定生效。换歌手删掉重加对应歌手版即可。
-// 不要改上面 MingWidget 的 kind/配置类型（已放桌面的会空白）。
-
-private func singerConfiguration(_ singer: Singer) -> some WidgetConfiguration {
-    StaticConfiguration(kind: "MingNianJinRiSinger-\(singer.rawValue)",
-                        provider: MingProvider(fixedSinger: singer)) { entry in
-        MingWidgetView(entry: entry)
-    }
-    .configurationDisplayName("每日歌词 · \(singer.name)")
-    .description("每天一句\(singer.name)的歌词，配公历、农历、节气与节日。桌面与锁屏都能放。")
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
-                        .accessoryCircular, .accessoryRectangular, .accessoryInline])
-    .contentMarginsDisabled()
-}
-
-struct EasonWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.eason) }
-}
-struct JackyWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.jacky) }
-}
-struct RonaldWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.ronald) }
-}
-struct LeslieWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.leslie) }
-}
-struct GarethWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.gareth) }
-}
-struct JokerWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.joker) }
-}
-struct JasonWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.jason) }
-}
-struct DeanWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.dean) }
-}
-struct RonghaoWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.ronghao) }
-}
-struct EricWidget: Widget {
-    var body: some WidgetConfiguration { singerConfiguration(.eric) }
 }
 
 // MARK: - 生日 / 纪念日小组件（长按编辑填名字与日期）
@@ -374,7 +294,7 @@ enum SpecialKindOption: String, AppEnum {
 
 struct SpecialDayIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "生日 · 纪念日"
-    static var description = IntentDescription("自动显示 App 里最近的生日或纪念日；长按编辑填名字和日期可指定某一个。")
+    static var description = IntentDescription("填名字和日期，小组件显示倒计时和那天的专属歌词。")
 
     @Parameter(title: "名字", default: "")
     var name: String
@@ -386,6 +306,7 @@ struct SpecialDayIntent: WidgetConfigurationIntent {
     var day: Int
     @Parameter(title: "年份（0 为不记）", default: 0)
     var year: Int
+
     init() {}
 }
 
@@ -399,7 +320,6 @@ struct SpecialEntry: TimelineEntry {
     let weekday: String
     let ordinalText: String?
     let elapsedDays: Int?
-    let singerName: String
     let songTitle: String
     let segment: String
 
@@ -434,46 +354,34 @@ struct SpecialProvider: AppIntentTimelineProvider {
         return Timeline(entries: entries, policy: .after(next))
     }
     private func entry(for date: Date, configuration: SpecialDayIntent) -> SpecialEntry {
-        // 长按手填了名字就用手填的；没填则自动读 App 里最近的一个
-        // 生日 / 纪念日（App 增删改与启动时写进共享容器）。
-        // 注意：不要改 SpecialDayIntent 的参数形状，旧小组件会空白。
-        let manualName = configuration.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let shared = manualName.isEmpty ? SharedSpecialDays.nearest(from: date) : nil
-        let name = shared?.name ?? manualName
-        let kind: SpecialKindOption = shared.map { $0.kind == "生日" ? .birthday : .anniversary }
-            ?? configuration.kind
-        let year = shared.map { $0.year ?? 0 } ?? configuration.year
-        let normalized = SpecialDayCore.normalized(month: shared?.month ?? configuration.month,
-                                                   day: shared?.day ?? configuration.day)
+        let normalized = SpecialDayCore.normalized(month: configuration.month, day: configuration.day)
         let month = normalized.month
         let day = normalized.day
         let next = SpecialDayCore.nextOccurrence(month: month, day: day, from: date)
         let targetInfo = CalendarEngine.info(for: next.date)
-        // 专属歌词同样跟随 App 设置里选择的歌手
-        let singer = SharedSingerSelection.load()
+        let name = configuration.name.trimmingCharacters(in: .whitespaces)
         let pick = SpecialDayCore.lyric(name: name.isEmpty ? "我们" : name,
-                                        kind: kind.label,
-                                        info: targetInfo, singer: singer)
+                                        kind: configuration.kind.label,
+                                        info: targetInfo, singer: .eason)
         let cal = CalendarEngine.gregorian
         var ordinal: String? = nil
         var elapsed: Int? = nil
-        if year > 0 {
-            let n = cal.component(.year, from: next.date) - year
+        if configuration.year > 0 {
+            let n = cal.component(.year, from: next.date) - configuration.year
             if n > 0 {
-                ordinal = kind == .birthday ? "\(n) 岁生日" : "第 \(n) 年"
+                ordinal = configuration.kind == .birthday ? "\(n) 岁生日" : "第 \(n) 年"
             }
-            if kind == .anniversary,
-               let start = cal.date(from: DateComponents(year: year, month: month, day: day)) {
+            if configuration.kind == .anniversary,
+               let start = cal.date(from: DateComponents(year: configuration.year, month: month, day: day)) {
                 let passed = cal.dateComponents([.day], from: cal.startOfDay(for: start),
                                                 to: cal.startOfDay(for: date)).day ?? -1
                 if passed >= 0 { elapsed = passed + 1 }
             }
         }
-        return SpecialEntry(date: date, name: name, kind: kind,
+        return SpecialEntry(date: date, name: name, kind: configuration.kind,
                             month: month, day: day, daysLeft: next.daysLeft,
                             weekday: targetInfo.weekdayName,
                             ordinalText: ordinal, elapsedDays: elapsed,
-                            singerName: singer.name,
                             songTitle: pick.song.title, segment: pick.segment)
     }
 }
@@ -500,7 +408,7 @@ struct SpecialWidgetView: View {
         .widgetURL(URL(string: "mingnianjinri://special"))
         .accessibilityLabel(entry.isConfigured
                             ? "\(entry.title)，\(entry.countdownText)，专属歌词\(entry.segment)"
-                            : "纪念日小组件未设置，先在 App 添加或长按编辑填名字和日期")
+                            : "纪念日小组件未设置，长按编辑填名字和日期")
     }
 
     private var guide: some View {
@@ -511,7 +419,7 @@ struct SpecialWidgetView: View {
             Text("生日 · 纪念日")
                 .font(.system(size: 16, weight: .black, design: .rounded))
                 .foregroundStyle(WidgetStyle.ink)
-            Text("先在 App 纪念日页添加\n或长按编辑填名字和日期")
+            Text("长按小组件 → 编辑\n填名字和日期")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(WidgetStyle.muted)
         }
@@ -560,7 +468,7 @@ struct SpecialWidgetView: View {
                         .foregroundStyle(WidgetStyle.ink)
                         .lineLimit(3)
                         .minimumScaleFactor(0.75)
-                    Text("《\(entry.songTitle)》· \(entry.singerName)")
+                    Text("《\(entry.songTitle)》· 陈奕迅")
                         .font(.system(size: 10.5, weight: .bold))
                         .foregroundStyle(WidgetStyle.orange)
                         .lineLimit(1)
@@ -634,7 +542,7 @@ struct SpecialWidgetView: View {
                             .foregroundStyle(WidgetStyle.ink)
                             .lineLimit(4)
                             .minimumScaleFactor(0.72)
-                        Text("《\(entry.songTitle)》· \(entry.singerName)")
+                        Text("《\(entry.songTitle)》· 陈奕迅")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(WidgetStyle.orange)
                             .lineLimit(1)
@@ -703,7 +611,7 @@ struct SpecialWidgetView: View {
                         .foregroundStyle(WidgetStyle.ink)
                         .lineLimit(4)
                         .minimumScaleFactor(0.72)
-                    Text("《\(entry.songTitle)》· \(entry.singerName)")
+                    Text("《\(entry.songTitle)》· 陈奕迅")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(WidgetStyle.orange)
                         .lineLimit(1)
@@ -753,7 +661,7 @@ struct SpecialWidgetView: View {
                     .font(.system(size: 12.5, weight: .black, design: .rounded))
                     .lineLimit(1)
             }
-            Text(entry.isConfigured ? "「\(entry.segment)」" : "先在 App 添加纪念日")
+            Text(entry.isConfigured ? "「\(entry.segment)」" : "长按编辑填名字和日期")
                 .font(.system(size: 14.5, weight: .black, design: .rounded))
                 .lineLimit(2)
                 .minimumScaleFactor(0.78)
@@ -778,38 +686,17 @@ struct SpecialDayWidget: Widget {
             SpecialWidgetView(entry: entry)
         }
         .configurationDisplayName("生日 · 纪念日")
-        .description("倒计时加专属歌词。自动显示 App 里最近的生日或纪念日；长按编辑填名字和日期可指定某一个。")
+        .description("倒计时加专属歌词。添加后长按小组件，编辑填名字、类型和日期，年份填了显示第几年。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }
 
-// build22 把 12 个小组件塞进一个扩展（其中十个是同一结构体带参数），
-// chen 真机全部无法加载。拆成两个扩展、每位歌手独立结构体类型，
-// 每个扩展不超过 7 个，走 build19 已验证能显示的形态。
-#if WIDGET_EXTENSION_2
-@main
-struct MingWidgetBundle2: WidgetBundle {
-    var body: some Widget {
-        JokerWidget()
-        JasonWidget()
-        DeanWidget()
-        RonghaoWidget()
-        EricWidget()
-    }
-}
-#else
 @main
 struct MingWidgetBundle: WidgetBundle {
     var body: some Widget {
         MingWidget()
-        EasonWidget()
-        JackyWidget()
-        RonaldWidget()
-        LeslieWidget()
-        GarethWidget()
         SpecialDayWidget()
     }
 }
-#endif
