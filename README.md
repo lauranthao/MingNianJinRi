@@ -20,7 +20,7 @@
 - 专辑画册：按歌手独立，双列封面由 App 智能生成（不是预置死图）：DoodleCover Canvas 按「歌手 + 专辑」种子实时绘制 Q 版手绘涂鸦肖像，每位歌手独立脸型/发型/五官特征，姿势池/道具池（专辑名关键词优先）/构图池/服装池组合，每张专辑不同、同一专辑稳定不变；严格三色米白/黑/橙，无边框贴纸、底部粗黑横线、专辑名头顶手写粗黑字 + 极小全大写英文名，原创绘制不使用原专辑图
 - 画册搜索：搜专辑名 / 歌名 / 作词，结果可直接播放收藏
 - 点歌播放：官方 30 秒试听（iTunes 公开试听源，严格匹配歌手+歌名，找不到明确提示），底部迷你播放条带进度
-- 桌面小组件：WidgetKit 小/中尺寸，每日一句零点更新
+- 桌面小组件：源码在 Widget/，build5 起暂不嵌入 appex（自签后 App 进不去，先保 App 能开）
 - 收藏爱心：按歌手独立，本地保存
 
 ## 说明
@@ -29,4 +29,4 @@
 - 米白底、黑大字、橙点缀，手账风
 - 最低 iOS 17，bundle `com.haostudio.mingnianjinri`
 - 工程由 XcodeGen 生成：`xcodegen generate` 后打开 `MingNianJinRi.xcodeproj`
-- 打包：`bash scripts/build_ipa.sh 4`
+- 打包：`bash scripts/build_ipa.sh 5`

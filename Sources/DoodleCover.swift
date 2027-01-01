@@ -19,11 +19,11 @@ struct DoodleCover: View {
     private var face: FaceSpec { FaceSpec.forSinger(singer) }
 
     /// 姿势池（种子选）
-    private var pose: Int { abs(seed / 3) % 10 }
+    private var pose: Int { Int((seed / 3).magnitude % 10) }
     /// 构图池：人物偏左/居中/偏右/偏下
-    private var layout: Int { abs(seed / 30) % 4 }
+    private var layout: Int { Int((seed / 30).magnitude % 4) }
     /// 服装池（种子 + 年代）
-    private var outfit: Int { abs(seed / 120 + year) % 6 }
+    private var outfit: Int { Int((seed / 120 + year).magnitude % 6) }
     /// 道具：专辑名关键词优先，种子兜底
     private var prop: Prop { Prop.forTitle(title, seed: seed) }
 
@@ -43,7 +43,7 @@ struct DoodleCover: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.5)
                         .multilineTextAlignment(.center)
-                        .rotationEffect(.degrees(Double(abs(seed) % 5) - 2))
+                        .rotationEffect(.degrees(Double(seed.magnitude % 5) - 2))
                     if w > 80 {
                         HStack(spacing: w * 0.02) {
                             Circle().fill(Theme.orange).frame(width: w * 0.014, height: w * 0.014)
@@ -86,7 +86,7 @@ struct DoodleCover: View {
     // MARK: - 主绘制
 
     private func drawCover(_ ctx: GraphicsContext, _ size: CGSize) {
-        let rng = SeededRNG(seed: UInt64(abs(seed)) &+ 1)
+        let rng = SeededRNG(seed: UInt64(seed.magnitude) &+ 1)
         let w = size.width, h = size.height
         let ink = Theme.ink, orange = Theme.orange
 
@@ -109,7 +109,7 @@ struct DoodleCover: View {
         let headCY = h * (layout == 3 ? 0.56 : 0.52)
         let headW = w * 0.44 * face.faceWidth
         let headH = headW * face.faceHeight
-        let tilt = Double(abs(seed / 7) % 9) - 4   // 头微倾 -4°…4°
+        let tilt = Double((seed / 7).magnitude % 9) - 4   // 头微倾 -4°…4°
 
         // 背景道具（音量柱/月亮等先画在人物后）
         drawProp(ctx, size, center: CGPoint(x: cx, y: headCY), headW: headW, behind: true, rng: rng)
@@ -998,7 +998,7 @@ private enum Prop: CaseIterable {
             ("唱片", .vinyl), ("黑胶", .vinyl), ("歌", .note), ("乐", .note),
         ]
         for (word, prop) in keywords where title.contains(word) { return prop }
-        return Prop.allCases[abs(seed / 17) % Prop.allCases.count]
+        return Prop.allCases[Int((seed / 17).magnitude) % Prop.allCases.count]
     }
 }
 

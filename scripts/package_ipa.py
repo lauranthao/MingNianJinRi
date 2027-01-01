@@ -27,8 +27,13 @@ def main():
     with zipfile.ZipFile(out_path, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for arcname, fs_path, is_dir in ordered:
             info = zipfile.ZipInfo(arcname)
-            info.create_system = 0
-            info.external_attr = 0
+            info.create_system = 3  # Unix，保留可执行位，自签工具扫描更稳
+            if is_dir:
+                info.external_attr = 0o40755 << 16
+            elif fs_path and os.access(fs_path, os.X_OK):
+                info.external_attr = 0o100755 << 16
+            else:
+                info.external_attr = 0o100644 << 16
             info.extra = b''
             if is_dir:
                 info.compress_type = zipfile.ZIP_STORED

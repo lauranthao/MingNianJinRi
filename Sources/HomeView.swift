@@ -74,7 +74,7 @@ struct HomeView: View {
     private var todayCard: some View {
         let pick = LyricPicker.pick(for: todayInfo, singer: singerStore.singer)
         let segments = pick.song.segments
-        let shown = segments[segmentIndex % segments.count]
+        let shown = segments.isEmpty ? pick.song.title : segments[abs(segmentIndex) % segments.count]
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text("\(todayInfo.month)月\(todayInfo.day)日")

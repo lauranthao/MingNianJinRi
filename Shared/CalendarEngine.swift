@@ -198,7 +198,8 @@ enum LyricPicker {
     }
 
     static func segment(of song: Song, info: DayInfo) -> String {
+        guard !song.segments.isEmpty else { return song.title }
         let seed = info.year * 372 + info.month * 31 + info.day
-        return song.segments[seed % song.segments.count]
+        return song.segments[abs(seed) % song.segments.count]
     }
 }
